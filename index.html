@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Gravador com teleprompter</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{color-scheme:dark;--bg:#111;--ink:#f4f1ec;--soft:#9a958d;--acc:#e07a4f;--red:#e5483a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{position:fixed;inset:0;display:flex;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app.dir{flex-direction:row-reverse}
+#tela{position:relative;flex:0 0 var(--larg,46%);overflow:hidden;touch-action:none}
+#rolo{position:absolute;left:0;right:0;padding:0 14px;will-change:transform}
+#rolo p{margin:0 0 1em;font-weight:500;line-height:1.34;opacity:.38;transition:opacity .3s}
+#rolo p.on{opacity:1}
+#rolo p.fim{color:var(--acc)}
+#faixa{position:absolute;left:0;right:0;height:2.8em;border-top:2px solid var(--acc);background:rgba(224,122,79,.09);pointer-events:none}
+#lado{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;border-left:1px solid #26241f}
+#app.dir #lado{border-left:0;border-right:1px solid #26241f}
+#prev{flex:1;min-height:0;position:relative;border-radius:12px;overflow:hidden;background:#000}
+video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+#prev.off video{visibility:hidden}
+#prev.off:after{content:"prévia escondida";position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-size:13px}
+#tempo{position:absolute;left:8px;top:6px;font:700 14px Archivo;color:#fff;text-shadow:0 1px 3px #000}
+#tempo.rec{color:var(--red)}
+.lin{display:flex;gap:6px;flex-wrap:wrap}
+button{font:700 14px Archivo,sans-serif;color:var(--ink);background:#2c2a27;border:0;border-radius:12px;min-width:44px;height:44px;padding:0 10px;flex:none}
+button:disabled{opacity:.4}
+button:focus-visible{outline:2px solid var(--acc)}
+#rec{background:var(--red);color:#fff;flex:1}
+#play{background:var(--acc);color:#111}
+.v{font:700 12px Archivo;color:var(--soft);align-self:center;min-width:30px;text-align:center}
+.modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.8);z-index:5;padding:12px}
+.modal>div{background:#1c1b19;border-radius:16px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto}
+h2{margin:0 0 8px;font-size:20px}
+.modal p,.modal li{color:#d8d3cb;margin:0 0 6px;font-size:15px}
+.modal ol{padding-left:20px;margin:0 0 10px}
+textarea{width:100%;height:40vh;font:16px/1.4 Archivo;background:#111;color:var(--ink);border:1px solid #3a3733;border-radius:10px;padding:10px}
+.ok{background:var(--acc);color:#111}
+.erro{color:#ff8a7a}
+#girar{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:var(--bg);z-index:4;font-size:18px}
+@media(orientation:portrait) and (max-width:700px){#girar{display:grid}}
+</style></head><body>
+<div id="app">
+  <div id="tela"><div id="rolo"></div><div id="faixa"></div></div>
+  <div id="lado">
+    <div id="prev"><video id="vid" playsinline muted autoplay></video><span id="tempo"></span></div>
+    <div class="lin"><button id="rec" disabled>● Gravar</button><button id="pausa" disabled>❚❚</button><button id="fim" disabled>■ Fim</button></div>
+    <div class="lin">
+      <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
+      <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
+      <button id="amenos">A−</button><button id="amais">A+</button>
+      <button id="lado2" aria-label="Trocar o lado do texto">⇄</button><button id="olho" aria-label="Mostrar ou esconder a prévia">👁</button>
+      <button id="btcolar">Roteiro</button><button id="btajuda">?</button>
+    </div>
+  </div>
+</div>
+<div id="girar"><div>Deite o celular 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na horizontal.</span></div></div>
+
+<div class="modal" id="inicio"><div>
+  <h2>Gravador com teleprompter</h2>
+  <ol>
+    <li>Celular <b>deitado</b>, no tripé, na altura dos olhos.</li>
+    <li>Toque em "Ligar a câmera" e permita câmera e microfone.</li>
+    <li>O texto fica do lado da câmera. Se a lente estiver do outro lado, toque em ⇄.</li>
+    <li>● Gravar começa o vídeo e o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ Fim salva.</li>
+  </ol>
+  <p class="erro" id="err"></p>
+  <div class="lin" style="justify-content:flex-end"><button class="ok" id="ligar">Ligar a câmera</button></div>
+</div></div>
+
+<div class="modal" id="colar"><div>
+  <h2>Roteiro</h2>
+  <p>Cole o texto inteiro. Deixe uma linha em branco entre os parágrafos. Ele fica guardado neste celular.</p>
+  <textarea id="area"></textarea>
+  <div class="lin" style="justify-content:flex-end;margin-top:8px"><button id="cola">Colar da área de transferência</button><button id="cancela">Cancelar</button><button class="ok" id="usa">Usar</button></div>
+</div></div>
+
+<div class="modal" id="salvo"><div>
+  <h2>Vídeo pronto ✓</h2>
+  <p id="info"></p>
+  <div class="lin" style="justify-content:flex-end"><button id="compart">Enviar (Drive, WhatsApp…)</button><button class="ok" id="baixar">Salvar no celular</button><button id="fecha">Fechar</button></div>
+</div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+let st = {fs:28, vel:5, dir:false, prev:true, texto:null};
+try { Object.assign(st, JSON.parse(localStorage.getItem('gravcel1') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('gravcel1', JSON.stringify(st)); } catch (e) {} };
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const tela = $('tela'), rolo = $('rolo'), faixa = $('faixa'), vid = $('vid');
+let y = 0, rodando = false, last = 0, stream = null, rec = null, partes = [], blob = null, nome = '', t0 = 0, tAcum = 0, wl = null;
+const ps = () => st.texto || ['Toque em "Roteiro" e cole o seu texto aqui.'];
+const linhaY = () => Math.round(tela.clientHeight * 0.42);
+
+// ---------- teleprompter ----------
+function monta() {
+  $('app').classList.toggle('dir', st.dir);
+  $('prev').classList.toggle('off', !st.prev);
+  rolo.style.fontSize = st.fs + 'px';
+  rolo.innerHTML = ps().map((p, k) => `<p data-k="${k}">${esc(p)}</p>`).join('') + '<p class="fim">fim ✓ · toque em ■ Fim</p>';
+  rolo.style.paddingTop = linhaY() + 'px'; rolo.style.paddingBottom = tela.clientHeight + 'px';
+  faixa.style.top = (linhaY() - 4) + 'px'; faixa.style.fontSize = st.fs + 'px';
+  aplica(); ui();
+}
+const maxY = () => Math.max(0, rolo.scrollHeight - tela.clientHeight);
+function atual() { let k = 0; const ly = y + linhaY() + st.fs; rolo.querySelectorAll('p[data-k]').forEach(p => { if (p.offsetTop <= ly) k = +p.dataset.k; }); return k; }
+function aplica() {
+  y = Math.max(0, Math.min(y, maxY()));
+  rolo.style.transform = `translateY(${-y}px)`;
+  const k = atual(); rolo.querySelectorAll('p[data-k]').forEach(p => p.classList.toggle('on', +p.dataset.k === k));
+  if (rodando && y >= maxY() - 1) { rodando = false; ui(); }
+}
+function passo(t) { if (!rodando) return; const dt = Math.min(0.1, (t - last) / 1000); last = t; y += st.vel * st.fs * 0.085 * dt; aplica(); requestAnimationFrame(passo); }
+function texto(on) { rodando = on; if (on) { last = performance.now(); requestAnimationFrame(passo); } ui(); }
+function irPara(k) { const p = rolo.querySelector(`p[data-k="${k}"]`); if (p) { y = p.offsetTop - linhaY(); aplica(); } }
+function reflow(f) { const k = atual(), ini = y < 2; f(); monta(); if (!ini) irPara(k); }
+
+let toque = null;
+tela.addEventListener('pointerdown', e => { toque = {y0: e.clientY, yy: y, mov: false}; tela.setPointerCapture(e.pointerId); });
+tela.addEventListener('pointermove', e => { if (!toque) return; const d = e.clientY - toque.y0; if (Math.abs(d) > 8) toque.mov = true; if (toque.mov) { y = toque.yy - d; aplica(); } });
+tela.addEventListener('pointerup', () => { if (toque && !toque.mov) texto(!rodando); toque = null; });
+
+// ---------- camera ----------
+async function liga() {
+  $('err').textContent = '';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'user', width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}},
+      audio: {echoCancellation: false, noiseSuppression: true, autoGainControl: true}
+    });
+    vid.srcObject = stream; await vid.play().catch(() => {});
+    $('inicio').style.display = 'none'; ui();
+  } catch (e) {
+    $('err').textContent = 'Não consegui ligar a câmera (' + (e.name || e) + '). Confira se o Chrome tem permissão de câmera e microfone (cadeado ao lado do endereço) e tente de novo.';
+  }
+}
+async function acorda() { try { if ('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec) acorda(); });
+
+// ---------- recording ----------
+function tipo() { for (const t of ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t; return ''; }
+const seg = () => Math.floor((tAcum + (rec && rec.state === 'recording' ? performance.now() - t0 : 0)) / 1000);
+const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+setInterval(() => { const tp = $('tempo'); if (!rec) { tp.textContent = ''; return; } tp.className = rec.state === 'recording' ? 'rec' : ''; tp.textContent = (rec.state === 'recording' ? '● ' : '❚❚ ') + mmss(seg()); }, 250);
+function gravar() {
+  if (!stream || rec) return;
+  partes = []; blob = null;
+  try { rec = new MediaRecorder(stream, {mimeType: tipo(), videoBitsPerSecond: 10000000, audioBitsPerSecond: 160000}); }
+  catch (e) { rec = new MediaRecorder(stream); }
+  rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
+  rec.onstop = pronto;
+  rec.start(2000); t0 = performance.now(); tAcum = 0; acorda();
+  texto(true); ui();
+}
+function pausa() {
+  if (!rec) return;
+  if (rec.state === 'recording') { rec.pause(); tAcum += performance.now() - t0; texto(false); }
+  else { rec.resume(); t0 = performance.now(); texto(true); }
+  ui();
+}
+function fim() { if (!rec) return; if (rec.state === 'recording') tAcum += performance.now() - t0; texto(false); rec.stop(); }
+function pronto() {
+  const mt = rec.mimeType || 'video/webm', ext = mt.includes('mp4') ? 'mp4' : 'webm';
+  blob = new Blob(partes, {type: mt});
+  const d = new Date(), h = `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`;
+  nome = `gravacao-celular-${d.getDate()}-${d.getMonth() + 1}-${h}.${ext}`;
+  const s = vid.videoWidth ? `${vid.videoWidth}x${vid.videoHeight}` : '';
+  $('info').textContent = `${nome} · ${mmss(Math.floor(tAcum / 1000))} · ${(blob.size / 1048576).toFixed(0)} MB ${s ? '· ' + s : ''}. Salve no celular ou mande direto para o Drive.`;
+  rec = null; if (wl) { wl.release().catch(() => {}); wl = null; }
+  $('salvo').style.display = 'grid'; ui();
+}
+function baixa() { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
+async function compartilha() {
+  if (!blob) return;
+  const f = new File([blob], nome, {type: blob.type});
+  try { if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], title: nome}); else baixa(); } catch (e) {}
+}
+
+function ui() {
+  $('vel').textContent = 'v' + st.vel;
+  $('play').textContent = rodando ? '❚❚ Texto' : '▶ Texto';
+  $('rec').disabled = !stream || !!rec;
+  $('pausa').disabled = !rec; $('fim').disabled = !rec;
+  $('rec').textContent = rec ? '● Gravando' : '● Gravar';
+  $('pausa').textContent = rec && rec.state === 'paused' ? '▶ Voltar' : '❚❚';
+  save();
+}
+$('ligar').onclick = liga;
+$('rec').onclick = gravar; $('pausa').onclick = pausa; $('fim').onclick = fim;
+$('play').onclick = () => texto(!rodando);
+$('volta').onclick = () => { const k = atual(); irPara(Math.max(0, y < 2 ? 0 : (rolo.querySelector(`p[data-k="${k}"]`).offsetTop < y + linhaY() - st.fs ? k : k - 1))); };
+$('lento').onclick = () => { st.vel = Math.max(1, st.vel - 1); ui(); };
+$('rapido').onclick = () => { st.vel = Math.min(15, st.vel + 1); ui(); };
+$('amenos').onclick = () => reflow(() => st.fs = Math.max(18, st.fs - 2));
+$('amais').onclick = () => reflow(() => st.fs = Math.min(60, st.fs + 2));
+$('lado2').onclick = () => reflow(() => st.dir = !st.dir);
+$('olho').onclick = () => { st.prev = !st.prev; monta(); };
+$('btcolar').onclick = () => { texto(false); $('area').value = (st.texto || []).join('\n\n'); $('colar').style.display = 'grid'; };
+$('cola').onclick = async () => { try { $('area').value = await navigator.clipboard.readText(); } catch (e) {} };
+$('cancela').onclick = () => $('colar').style.display = 'none';
+$('usa').onclick = () => { const t = $('area').value.split(/\n\s*\n/).map(s => s.trim().replace(/\s*\n\s*/g, ' ')).filter(Boolean); st.texto = t.length ? t : null; y = 0; $('colar').style.display = 'none'; monta(); };
+$('btajuda').onclick = () => $('inicio').style.display = 'grid';
+$('baixar').onclick = baixa; $('compart').onclick = compartilha;
+$('fecha').onclick = () => $('salvo').style.display = 'none';
+addEventListener('resize', () => reflow(() => {}));
+addEventListener('beforeunload', e => { if (rec) { e.preventDefault(); e.returnValue = ''; } });
+$('inicio').style.display = 'grid';
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(monta);
+monta();
+}
+</script></body></html>
