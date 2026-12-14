@@ -8,16 +8,14 @@
 :root{color-scheme:dark;--bg:#111;--ink:#f4f1ec;--soft:#9a958d;--acc:#e07a4f;--red:#e5483a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
-#app{position:fixed;inset:0;display:flex;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#app.dir{flex-direction:row-reverse}
-#tela{position:relative;flex:0 0 var(--larg,46%);overflow:hidden;touch-action:none}
-#rolo{position:absolute;left:0;right:0;padding:0 14px;will-change:transform}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#tela{position:relative;flex:0 0 47%;overflow:hidden;touch-action:none}
+#rolo{position:absolute;left:0;right:0;padding:0 7%;text-align:center;will-change:transform}
 #rolo p{margin:0 0 1em;font-weight:500;line-height:1.34;opacity:.38;transition:opacity .3s}
 #rolo p.on{opacity:1}
 #rolo p.fim{color:var(--acc)}
 #faixa{position:absolute;left:0;right:0;height:2.8em;border-top:2px solid var(--acc);background:rgba(224,122,79,.09);pointer-events:none}
-#lado{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;border-left:1px solid #26241f}
-#app.dir #lado{border-left:0;border-right:1px solid #26241f}
+#lado{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;border-top:1px solid #26241f}
 #prev{flex:1;min-height:0;position:relative;border-radius:12px;overflow:hidden;background:#000}
 video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
 #prev.off video{visibility:hidden}
@@ -40,7 +38,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 Archivo;background:#111;color:var(
 .ok{background:var(--acc);color:#111}
 .erro{color:#ff8a7a}
 #girar{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:var(--bg);z-index:4;font-size:18px}
-@media(orientation:portrait) and (max-width:700px){#girar{display:grid}}
+@media(orientation:landscape) and (max-height:700px){#girar{display:grid}}
 </style></head><body>
 <div id="app">
   <div id="tela"><div id="rolo"></div><div id="faixa"></div></div>
@@ -51,19 +49,19 @@ textarea{width:100%;height:40vh;font:16px/1.4 Archivo;background:#111;color:var(
       <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
       <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
       <button id="amenos">A−</button><button id="amais">A+</button>
-      <button id="lado2" aria-label="Trocar o lado do texto">⇄</button><button id="olho" aria-label="Mostrar ou esconder a prévia">👁</button>
+      <button id="olho" aria-label="Mostrar ou esconder a prévia">👁</button>
       <button id="btcolar">Roteiro</button><button id="btajuda">?</button>
     </div>
   </div>
 </div>
-<div id="girar"><div>Deite o celular 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na horizontal.</span></div></div>
+<div id="girar"><div>Deixe o celular em pé 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na vertical.</span></div></div>
 
 <div class="modal" id="inicio"><div>
   <h2>Gravador com teleprompter</h2>
   <ol>
-    <li>Celular <b>deitado</b>, no tripé, na altura dos olhos.</li>
+    <li>Celular <b>em pé</b>, no tripé, com a câmera na altura dos olhos.</li>
     <li>Toque em "Ligar a câmera" e permita câmera e microfone.</li>
-    <li>O texto fica do lado da câmera. Se a lente estiver do outro lado, toque em ⇄.</li>
+    <li>A linha que você lê fica logo abaixo da câmera, então o olhar sai quase na lente. Leia na faixa laranja.</li>
     <li>● Gravar começa o vídeo e o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ Fim salva.</li>
   </ol>
   <p class="erro" id="err"></p>
@@ -86,14 +84,14 @@ textarea{width:100%;height:40vh;font:16px/1.4 Archivo;background:#111;color:var(
 <script>
 {
 const $ = id => document.getElementById(id);
-let st = {fs:28, vel:5, dir:false, prev:true, texto:null};
+let st = {fs:26, vel:5, dir:false, prev:true, texto:null};
 try { Object.assign(st, JSON.parse(localStorage.getItem('gravcel1') || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem('gravcel1', JSON.stringify(st)); } catch (e) {} };
 const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const tela = $('tela'), rolo = $('rolo'), faixa = $('faixa'), vid = $('vid');
 let y = 0, rodando = false, last = 0, stream = null, rec = null, partes = [], blob = null, nome = '', t0 = 0, tAcum = 0, wl = null;
 const ps = () => st.texto || ['Toque em "Roteiro" e cole o seu texto aqui.'];
-const linhaY = () => Math.round(tela.clientHeight * 0.42);
+const linhaY = () => Math.round(tela.clientHeight * 0.06);
 
 // ---------- teleprompter ----------
 function monta() {
@@ -128,7 +126,7 @@ async function liga() {
   $('err').textContent = '';
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: {facingMode: 'user', width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}},
+      video: {facingMode: 'user', width: {ideal: 1080}, height: {ideal: 1920}, frameRate: {ideal: 30}},
       audio: {echoCancellation: false, noiseSuppression: true, autoGainControl: true}
     });
     vid.srcObject = stream; await vid.play().catch(() => {});
@@ -196,7 +194,6 @@ $('lento').onclick = () => { st.vel = Math.max(1, st.vel - 1); ui(); };
 $('rapido').onclick = () => { st.vel = Math.min(15, st.vel + 1); ui(); };
 $('amenos').onclick = () => reflow(() => st.fs = Math.max(18, st.fs - 2));
 $('amais').onclick = () => reflow(() => st.fs = Math.min(60, st.fs + 2));
-$('lado2').onclick = () => reflow(() => st.dir = !st.dir);
 $('olho').onclick = () => { st.prev = !st.prev; monta(); };
 $('btcolar').onclick = () => { texto(false); $('area').value = (st.texto || []).join('\n\n'); $('colar').style.display = 'grid'; };
 $('cola').onclick = async () => { try { $('area').value = await navigator.clipboard.readText(); } catch (e) {} };
