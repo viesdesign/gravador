@@ -1,3 +1,11 @@
 *
 !index.html
 !.gitignore
+!gestos/
+!gestos/index.html
+!gestos/lib/
+!gestos/lib/vision_bundle.mjs
+!gestos/lib/vision_wasm_internal.js
+!gestos/lib/vision_wasm_internal.wasm
+!gestos/lib/gesture_recognizer.task
+!gestos/lib/LICENSE
