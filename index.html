@@ -182,7 +182,7 @@ function pausa() {
 function fim() { if (!rec) return; if (rec.state === 'recording') tAcum += performance.now() - t0; texto(false); rec.stop(); if (corte) { clearInterval(corte); corte = null; } }
 function pronto() {
   const mt = rec.mimeType || 'video/webm', ext = mt.includes('mp4') ? 'mp4' : 'webm';
-  blob = new Blob(partes, {type: mt});
+  blob = new Blob(partes, {type: mt.split(';')[0]});
   const d = new Date(), h = `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`;
   nome = `gravacao-celular-${d.getDate()}-${d.getMonth() + 1}-${h}.${ext}`;
   const s = tamanho;
@@ -193,8 +193,10 @@ function pronto() {
 function baixa() { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
 async function compartilha() {
   if (!blob) return;
-  const f = new File([blob], nome, {type: blob.type});
-  try { if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], title: nome}); else baixa(); } catch (e) {}
+  const f = new File([blob], nome, {type: nome.endsWith('.mp4') ? 'video/mp4' : 'video/webm'});
+  if (!(navigator.canShare && navigator.canShare({files: [f]}))) { $('info').textContent = 'Este celular não deixou enviar daqui. Use "Salvar no celular".'; return; }
+  try { await navigator.share({files: [f]}); }
+  catch (e) { if (e.name !== 'AbortError') $('info').textContent = 'Não consegui enviar (' + e.name + '). Use "Salvar no celular".'; }
 }
 
 function ui() {
