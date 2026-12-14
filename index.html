@@ -5,54 +5,52 @@
 <title>Gravador com teleprompter</title>
 <meta name="robots" content="noindex,nofollow">
 <style>
-:root{color-scheme:dark;--bg:#111;--ink:#f4f1ec;--soft:#9a958d;--acc:#e07a4f;--red:#e5483a}
+:root{color-scheme:dark;--ink:#fff;--soft:#d0ccc5;--acc:#e07a4f;--red:#e5483a}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#tela{position:relative;flex:0 0 47%;overflow:hidden;touch-action:none}
+html,body{height:100%;margin:0;background:#000;color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#vid{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}
+#tela{position:fixed;left:0;right:0;top:0;height:40%;overflow:hidden;touch-action:none;padding-top:env(safe-area-inset-top);background:linear-gradient(rgba(0,0,0,.62) 70%,rgba(0,0,0,0))}
 #rolo{position:absolute;left:0;right:0;padding:0 7%;text-align:center;will-change:transform}
-#rolo p{margin:0 0 1em;font-weight:500;line-height:1.34;opacity:.38;transition:opacity .3s}
+#rolo p{margin:0 0 1em;font-weight:600;line-height:1.32;opacity:.45;transition:opacity .3s;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 #rolo p.on{opacity:1}
 #rolo p.fim{color:var(--acc)}
-#faixa{position:absolute;left:0;right:0;height:2.8em;border-top:2px solid var(--acc);background:rgba(224,122,79,.09);pointer-events:none}
-#lado{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;border-top:1px solid #26241f}
-#prev{flex:1;min-height:0;position:relative;border-radius:12px;overflow:hidden;background:#000}
-video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
-#prev.off video{visibility:hidden}
-#prev.off:after{content:"prévia escondida";position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-size:13px}
-#tempo{position:absolute;left:8px;top:6px;font:700 14px Archivo;color:#fff;text-shadow:0 1px 3px #000}
-#tempo.rec{color:var(--red)}
-.lin{display:flex;gap:6px;flex-wrap:wrap}
-button{font:700 14px Archivo,sans-serif;color:var(--ink);background:#2c2a27;border:0;border-radius:12px;min-width:44px;height:44px;padding:0 10px;flex:none}
-button:disabled{opacity:.4}
+#faixa{position:absolute;left:0;right:0;height:2.7em;border-top:2px solid var(--acc);pointer-events:none}
+#baixo{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;align-items:center;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.55) 40%)}
+.lin{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+button{font:700 14px system-ui,sans-serif;color:var(--ink);background:rgba(40,38,35,.75);border:0;border-radius:12px;min-width:44px;height:44px;padding:0 10px;flex:none;backdrop-filter:blur(4px)}
+button:disabled{opacity:.35}
 button:focus-visible{outline:2px solid var(--acc)}
-#rec{background:var(--red);color:#fff;flex:1}
+#rec{width:76px;height:76px;border-radius:50%;background:var(--red);border:5px solid #fff;font-size:0;padding:0}
+#rec.on{border-radius:22px;width:76px}
+#pausa,#fim{width:64px;height:52px;border-radius:26px}
+.grande{display:flex;gap:22px;align-items:center}
+#tempo{font:700 15px system-ui;min-height:20px;text-shadow:0 1px 3px #000}
+#tempo.rec{color:var(--red)}
 #play{background:var(--acc);color:#111}
-.v{font:700 12px Archivo;color:var(--soft);align-self:center;min-width:30px;text-align:center}
-.modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.8);z-index:5;padding:12px}
+.v{font:700 12px system-ui;color:var(--soft);align-self:center;min-width:28px;text-align:center}
+.modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.82);z-index:5;padding:12px}
 .modal>div{background:#1c1b19;border-radius:16px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto}
 h2{margin:0 0 8px;font-size:20px}
 .modal p,.modal li{color:#d8d3cb;margin:0 0 6px;font-size:15px}
 .modal ol{padding-left:20px;margin:0 0 10px}
-textarea{width:100%;height:40vh;font:16px/1.4 Archivo;background:#111;color:var(--ink);border:1px solid #3a3733;border-radius:10px;padding:10px}
+.modal .lin{justify-content:flex-end}
+textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:var(--ink);border:1px solid #3a3733;border-radius:10px;padding:10px}
 .ok{background:var(--acc);color:#111}
 .erro{color:#ff8a7a}
-#girar{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:var(--bg);z-index:4;font-size:18px}
+#girar{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:#111;z-index:4;font-size:18px}
 @media(orientation:landscape) and (max-height:700px){#girar{display:grid}}
 </style></head><body>
-<div id="app">
-  <div id="tela"><div id="rolo"></div><div id="faixa"></div></div>
-  <div id="lado">
-    <div id="prev"><video id="vid" playsinline muted autoplay></video><span id="tempo"></span></div>
-    <div class="lin"><button id="rec" disabled>● Gravar</button><button id="pausa" disabled>❚❚</button><button id="fim" disabled>■ Fim</button></div>
-    <div class="lin">
-      <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
-      <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
-      <button id="amenos">A−</button><button id="amais">A+</button>
-      <button id="olho" aria-label="Mostrar ou esconder a prévia">👁</button>
-      <button id="btcolar">Roteiro</button><button id="btajuda">?</button>
-    </div>
+<video id="vid" playsinline muted autoplay></video>
+<div id="tela"><div id="rolo"></div><div id="faixa"></div></div>
+<div id="baixo">
+  <div class="lin">
+    <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
+    <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
+    <button id="amenos">A−</button><button id="amais">A+</button>
+    <button id="btcolar">Roteiro</button><button id="btajuda">?</button>
   </div>
+  <span id="tempo"></span>
+  <div class="grande"><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
 </div>
 <div id="girar"><div>Deixe o celular em pé 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na vertical.</span></div></div>
 
@@ -61,8 +59,8 @@ textarea{width:100%;height:40vh;font:16px/1.4 Archivo;background:#111;color:var(
   <ol>
     <li>Celular <b>em pé</b>, no tripé, com a câmera na altura dos olhos.</li>
     <li>Toque em "Ligar a câmera" e permita câmera e microfone.</li>
-    <li>A linha que você lê fica logo abaixo da câmera, então o olhar sai quase na lente. Leia na faixa laranja.</li>
-    <li>● Gravar começa o vídeo e o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ Fim salva.</li>
+    <li>A câmera ocupa a tela toda, como no Reels. O texto passa por cima, logo abaixo da lente: leia na linha laranja.</li>
+    <li>O botão vermelho grava e solta o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ termina e salva.</li>
   </ol>
   <p class="erro" id="err"></p>
   <div class="lin" style="justify-content:flex-end"><button class="ok" id="ligar">Ligar a câmera</button></div>
@@ -91,14 +89,12 @@ const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c
 const tela = $('tela'), rolo = $('rolo'), faixa = $('faixa'), vid = $('vid');
 let y = 0, rodando = false, last = 0, stream = null, rec = null, partes = [], blob = null, nome = '', t0 = 0, tAcum = 0, wl = null;
 const ps = () => st.texto || ['Toque em "Roteiro" e cole o seu texto aqui.'];
-const linhaY = () => Math.round(tela.clientHeight * 0.06);
+const linhaY = () => Math.round(tela.clientHeight * 0.05);
 
 // ---------- teleprompter ----------
 function monta() {
-  $('app').classList.toggle('dir', st.dir);
-  $('prev').classList.toggle('off', !st.prev);
   rolo.style.fontSize = st.fs + 'px';
-  rolo.innerHTML = ps().map((p, k) => `<p data-k="${k}">${esc(p)}</p>`).join('') + '<p class="fim">fim ✓ · toque em ■ Fim</p>';
+  rolo.innerHTML = ps().map((p, k) => `<p data-k="${k}">${esc(p)}</p>`).join('') + '<p class="fim">fim ✓ · toque em ■</p>';
   rolo.style.paddingTop = linhaY() + 'px'; rolo.style.paddingBottom = tela.clientHeight + 'px';
   faixa.style.top = (linhaY() - 4) + 'px'; faixa.style.fontSize = st.fs + 'px';
   aplica(); ui();
@@ -138,6 +134,19 @@ async function liga() {
 async function acorda() { try { if ('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec) acorda(); });
 
+// ---------- vertical: if the camera delivers a landscape picture, record a 9:16 centre crop ----------
+let corte = null, tamanho = '';
+function fonteVertical() {
+  const w = vid.videoWidth, hh = vid.videoHeight;
+  if (!w || hh >= w) { tamanho = w ? `${w}x${hh}` : ''; return stream; }
+  const cw = Math.round(hh * 9 / 16 / 2) * 2, cv = document.createElement('canvas'); cv.width = cw; cv.height = hh;
+  const g = cv.getContext('2d'), x = (w - cw) / 2;
+  const desenha = () => g.drawImage(vid, x, 0, cw, hh, 0, 0, cw, hh);
+  desenha(); corte = setInterval(desenha, 1000 / 30);
+  const out = cv.captureStream(30); stream.getAudioTracks().forEach(t => out.addTrack(t));
+  tamanho = `${cw}x${hh} (cortado de ${w}x${hh})`;
+  return out;
+}
 // ---------- recording ----------
 function tipo() { for (const t of ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t; return ''; }
 const seg = () => Math.floor((tAcum + (rec && rec.state === 'recording' ? performance.now() - t0 : 0)) / 1000);
@@ -146,8 +155,9 @@ setInterval(() => { const tp = $('tempo'); if (!rec) { tp.textContent = ''; retu
 function gravar() {
   if (!stream || rec) return;
   partes = []; blob = null;
-  try { rec = new MediaRecorder(stream, {mimeType: tipo(), videoBitsPerSecond: 10000000, audioBitsPerSecond: 160000}); }
-  catch (e) { rec = new MediaRecorder(stream); }
+  const fonte = fonteVertical();
+  try { rec = new MediaRecorder(fonte, {mimeType: tipo(), videoBitsPerSecond: 10000000, audioBitsPerSecond: 160000}); }
+  catch (e) { rec = new MediaRecorder(fonte); }
   rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
   rec.onstop = pronto;
   rec.start(2000); t0 = performance.now(); tAcum = 0; acorda();
@@ -159,13 +169,13 @@ function pausa() {
   else { rec.resume(); t0 = performance.now(); texto(true); }
   ui();
 }
-function fim() { if (!rec) return; if (rec.state === 'recording') tAcum += performance.now() - t0; texto(false); rec.stop(); }
+function fim() { if (!rec) return; if (rec.state === 'recording') tAcum += performance.now() - t0; texto(false); rec.stop(); if (corte) { clearInterval(corte); corte = null; } }
 function pronto() {
   const mt = rec.mimeType || 'video/webm', ext = mt.includes('mp4') ? 'mp4' : 'webm';
   blob = new Blob(partes, {type: mt});
   const d = new Date(), h = `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`;
   nome = `gravacao-celular-${d.getDate()}-${d.getMonth() + 1}-${h}.${ext}`;
-  const s = vid.videoWidth ? `${vid.videoWidth}x${vid.videoHeight}` : '';
+  const s = tamanho;
   $('info').textContent = `${nome} · ${mmss(Math.floor(tAcum / 1000))} · ${(blob.size / 1048576).toFixed(0)} MB ${s ? '· ' + s : ''}. Salve no celular ou mande direto para o Drive.`;
   rec = null; if (wl) { wl.release().catch(() => {}); wl = null; }
   $('salvo').style.display = 'grid'; ui();
@@ -182,8 +192,8 @@ function ui() {
   $('play').textContent = rodando ? '❚❚ Texto' : '▶ Texto';
   $('rec').disabled = !stream || !!rec;
   $('pausa').disabled = !rec; $('fim').disabled = !rec;
-  $('rec').textContent = rec ? '● Gravando' : '● Gravar';
-  $('pausa').textContent = rec && rec.state === 'paused' ? '▶ Voltar' : '❚❚';
+  $('rec').classList.toggle('on', !!rec);
+  $('pausa').textContent = rec && rec.state === 'paused' ? '▶' : '❚❚';
   save();
 }
 $('ligar').onclick = liga;
@@ -194,7 +204,6 @@ $('lento').onclick = () => { st.vel = Math.max(1, st.vel - 1); ui(); };
 $('rapido').onclick = () => { st.vel = Math.min(15, st.vel + 1); ui(); };
 $('amenos').onclick = () => reflow(() => st.fs = Math.max(18, st.fs - 2));
 $('amais').onclick = () => reflow(() => st.fs = Math.min(60, st.fs + 2));
-$('olho').onclick = () => { st.prev = !st.prev; monta(); };
 $('btcolar').onclick = () => { texto(false); $('area').value = (st.texto || []).join('\n\n'); $('colar').style.display = 'grid'; };
 $('cola').onclick = async () => { try { $('area').value = await navigator.clipboard.readText(); } catch (e) {} };
 $('cancela').onclick = () => $('colar').style.display = 'none';
