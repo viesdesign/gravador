@@ -142,7 +142,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 let corte = null, tamanho = '';
 function fonteVertical() {
   const w = vid.videoWidth, hh = vid.videoHeight;
-  if (!w || hh >= w) { tamanho = w ? `${w}x${hh}` : ''; return stream; }
+  tamanho = w ? `${w}x${hh}` : ''; return stream; // record the whole frame; reframing happens in the edit
+  if (!w || hh >= w) return stream;
   const cw = Math.round(hh * 9 / 16 / 2) * 2, cv = document.createElement('canvas'); cv.width = cw; cv.height = hh;
   const g = cv.getContext('2d'), x = (w - cw) / 2;
   const desenha = () => g.drawImage(vid, x, 0, cw, hh, 0, 0, cw, hh);
