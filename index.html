@@ -9,6 +9,8 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:#000;color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 #vid{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}
+#vid.deitada{object-fit:contain}
+#dim{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));font:600 11px system-ui;color:rgba(255,255,255,.55)}
 #tela{position:fixed;left:0;right:0;top:0;height:40%;overflow:hidden;touch-action:none;padding-top:env(safe-area-inset-top);background:linear-gradient(rgba(0,0,0,.62) 70%,rgba(0,0,0,0))}
 #rolo{position:absolute;left:0;right:0;padding:0 7%;text-align:center;will-change:transform}
 #rolo p{margin:0 0 1em;font-weight:600;line-height:1.32;opacity:.45;transition:opacity .3s;text-shadow:0 1px 4px rgba(0,0,0,.8)}
@@ -49,7 +51,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <button id="amenos">A−</button><button id="amais">A+</button>
     <button id="btcolar">Roteiro</button><button id="btajuda">?</button>
   </div>
-  <span id="tempo"></span>
+  <span id="tempo"></span><span id="dim"></span>
   <div class="grande"><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
 </div>
 <div id="girar"><div>Deixe o celular em pé 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na vertical.</span></div></div>
@@ -122,15 +124,17 @@ async function liga() {
   $('err').textContent = '';
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: {facingMode: 'user', width: {ideal: 1080}, height: {ideal: 1920}, frameRate: {ideal: 30}},
+      video: {facingMode: 'user', width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}},
       audio: {echoCancellation: false, noiseSuppression: true, autoGainControl: true}
     });
     vid.srcObject = stream; await vid.play().catch(() => {});
+    ajusta(); vid.onresize = ajusta;
     $('inicio').style.display = 'none'; ui();
   } catch (e) {
     $('err').textContent = 'Não consegui ligar a câmera (' + (e.name || e) + '). Confira se o Chrome tem permissão de câmera e microfone (cadeado ao lado do endereço) e tente de novo.';
   }
 }
+function ajusta() { const w = vid.videoWidth, hh = vid.videoHeight; if (!w) return; vid.classList.toggle('deitada', w > hh); $('dim').textContent = `${w}x${hh}`; }
 async function acorda() { try { if ('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec) acorda(); });
 
