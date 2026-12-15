@@ -2,7 +2,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111111">
-<title>Gravador com gestos (duas mãos)</title>
+<title>Gravador com voz</title>
 <meta name="robots" content="noindex,nofollow">
 <style>
 :root{color-scheme:dark;--ink:#fff;--soft:#d0ccc5;--acc:#e07a4f;--red:#e5483a}
@@ -62,7 +62,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
     <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
     <button id="amenos">A−</button><button id="amais">A+</button>
-    <button id="foco">Foco</button><button id="gestos">✋✋ Gestos</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
+    <button id="foco" hidden>Foco</button><button id="gestos" hidden>✋✋ Gestos</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
   </div>
   <span id="tempo"></span><span id="dim"></span>
   <div class="grande"><button id="reco" disabled aria-label="Recomeçar do zero">↺</button><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
@@ -70,20 +70,18 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
 <div id="girar"><div>Deixe o celular em pé 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na vertical.</span></div></div>
 
 <div id="vozst" style="position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:3;font:700 13px system-ui;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,.55);color:var(--soft)">🎙️ voz: carregando…</div>
-<div id="gesto">✋✋ gestos: carregando…<i></i></div>
+<div id="gesto" style="display:none">✋✋ gestos: carregando…<i></i></div>
 <div id="parado"><div>❚❚ Pausado<small>diga <b>“continua”</b> para continuar</small></div></div>
 
 <div class="modal" id="inicio"><div>
-  <h2>Gravador com gestos</h2>
+  <h2>Gravador com voz</h2>
   <ol>
     <li>Celular <b>em pé</b>, no tripé, com a câmera na altura dos olhos.</li>
     <li>Toque em "Ligar a câmera" e permita câmera e microfone.</li>
     <li>A câmera ocupa a tela toda, como no Reels. O texto passa por cima, logo abaixo da lente: leia na linha laranja.</li>
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
-    <li><b>Foco</b> deixa o texto numa faixa curta, colada na câmera: o olho quase não se mexe.</li>
     <li><b>🎙️ Voz:</b> diga <b>“pausa”</b> sozinho, com uma pausinha antes e depois, e a gravação pausa. Diga <b>“continua”</b> e ela continua. O reconhecimento roda dentro do celular, sem internet. Na primeira vez ele leva um tempinho para carregar (o aviso lá em cima mostra).</li>
     <li><b>Controle Bluetooth</b> (controle de selfie ou passador de slides): qualquer botão dele pausa e continua.</li>
-    <li><b>Gestos:</b> ☝️ <b>1 dedo levantado</b> pausa a gravação. ✋ <b>A mão aberta</b> continua. Com <b>uma mão</b>, segure parado por pouco mais de 1 segundo. Com <b>as duas mãos</b> fazendo o mesmo gesto, basta meio segundo. Toca um bipe e o aviso aparece na tela. O gesto eu corto na edição.</li>
     <li><b>↺ Recomeçar:</b> toque duas vezes e a gravação atual é apagada, sem salvar. O texto volta ao começo e é só tocar em Gravar de novo.</li>
     <li>O botão vermelho grava e solta o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ termina e salva.</li>
   </ol>
@@ -112,7 +110,7 @@ const $ = id => document.getElementById(id);
 let st = {fs:26, vel:5, dir:false, prev:true, texto:null, box:null};
 try { Object.assign(st, JSON.parse(localStorage.getItem('gravmaos1') || localStorage.getItem('gravcel1') || '{}')); } catch (e) {}
 if (st.foco === undefined) st.foco = true;
-if (st.gestos === undefined) st.gestos = true;
+st.gestos = false; st.foco = false; // gestures and focus mode removed at her request (lighter on the phone)
 const save = () => { try { localStorage.setItem('gravmaos1', JSON.stringify(st)); } catch (e) {} };
 const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const tela = $('tela'), rolo = $('rolo'), faixa = $('faixa'), vid = $('vid');
@@ -407,7 +405,7 @@ function olha() {
   conta = nome === ultimo ? conta + 1 : 1; ultimo = nome; mostra(nome, conta / precisa);
   if (conta >= precisa) { conta = 0; ultimo = ''; espera = t + 1500; if (nome === 'Pointing_Up') pausa(); else continua(); mostra(); }
 }
-carrega();
+// carrega(); gestures off: the hand model was too heavy while recording
 // ---------- double clap (local sound analysis, nothing leaves the phone) ----------
 const PALMAS = false;
 let pa = null, palmas = [], baseRms = 0.01, ultPalma = 0, ultAcao = 0;
