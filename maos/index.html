@@ -70,7 +70,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
 <div id="girar"><div>Deixe o celular em pé 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na vertical.</span></div></div>
 
 <div id="gesto">✋✋ gestos: carregando…<i></i></div>
-<div id="parado"><div>❚❚ Pausado<small>mostre as duas mãos abertas ✋✋ para continuar</small></div></div>
+<div id="parado"><div>❚❚ Pausado<small>mostre a mão aberta ✋ para continuar</small></div></div>
 
 <div class="modal" id="inicio"><div>
   <h2>Gravador com gestos</h2>
@@ -80,7 +80,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li>A câmera ocupa a tela toda, como no Reels. O texto passa por cima, logo abaixo da lente: leia na linha laranja.</li>
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
     <li><b>Foco</b> deixa o texto numa faixa curta, colada na câmera: o olho quase não se mexe.</li>
-    <li><b>Gestos com as duas mãos:</b> ☝️☝️ <b>as duas mãos com 1 dedo</b> levantado por meio segundo <b>pausam</b> a gravação. ✋✋ <b>As duas mãos abertas</b> (10 dedos) por meio segundo <b>continuam</b>. Uma mão só não faz nada, então pode gesticular à vontade. Toca um bipe e o aviso aparece na tela. O gesto eu corto na edição.</li>
+    <li><b>Gestos:</b> ☝️ <b>1 dedo levantado</b> pausa a gravação. ✋ <b>A mão aberta</b> continua. Com <b>uma mão</b>, segure parado por pouco mais de 1 segundo. Com <b>as duas mãos</b> fazendo o mesmo gesto, basta meio segundo. Toca um bipe e o aviso aparece na tela. O gesto eu corto na edição.</li>
     <li><b>↺ Recomeçar:</b> toque duas vezes e a gravação atual é apagada, sem salvar. O texto volta ao começo e é só tocar em Gravar de novo.</li>
     <li>O botão vermelho grava e solta o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ termina e salva.</li>
   </ol>
@@ -359,7 +359,8 @@ let vistos = [], maos = 0, gcria = null, modo = 'GPU', erros = 0, gerro = '';
 const gc = document.createElement('canvas'), gx = gc.getContext('2d', {willReadFrequently: true});
 const EMO = {Pointing_Up: '☝️', Open_Palm: '✋', Closed_Fist: '✊', Victory: '✌️', Thumb_Up: '👍', Thumb_Down: '👎', ILoveYou: '🤟', None: '·'};
 let rg = null, ultimo = '', conta = 0, espera = 0, tGest = 0;
-const PRECISA = 5; // ~0.6 s at 10 checks per second
+const PRECISA = 5, PRECISA1 = 12; // two hands ~0.5 s, one hand ~1.2 s
+let precisa = PRECISA; // ~0.6 s at 10 checks per second
 function mostra(nome, frac) {
   const g = $('gesto');
   if (!st.gestos) { g.firstChild.textContent = '✋✋ gestos desligados'; g.className = ''; g.lastChild.style.width = 0; return; }
@@ -390,7 +391,8 @@ function olha() {
     gx.drawImage(vid, 0, 0, W, H);
     const r = rg.recognizeForVideo(gc, t), gs = (r.gestures || []).map(x => x[0]).filter(c => c && c.score > 0.45);
     vistos = gs.map(c => c.categoryName); maos = (r.landmarks || []).length;
-    if (gs.length >= 2 && gs[0].categoryName === gs[1].categoryName) nome = gs[0].categoryName;
+    if (gs.length >= 2 && gs[0].categoryName === gs[1].categoryName) { nome = gs[0].categoryName; precisa = PRECISA; }
+    else { const um = gs.find(c => (c.categoryName === 'Pointing_Up' || c.categoryName === 'Open_Palm') && c.score > 0.6); if (um) { nome = um.categoryName; precisa = PRECISA1; } }
     erros = 0; gerro = '';
   } catch (e) {
     erros++; gerro = String(e.message || e).slice(0, 60); mostra();
@@ -399,8 +401,8 @@ function olha() {
   }
   const util = (nome === 'Pointing_Up' && rec && rec.state === 'recording') || (nome === 'Open_Palm' && rec && rec.state === 'paused');
   if (!util || t < espera) { ultimo = ''; conta = 0; mostra(); return; }
-  conta = nome === ultimo ? conta + 1 : 1; ultimo = nome; mostra(nome, conta / PRECISA);
-  if (conta >= PRECISA) { conta = 0; ultimo = ''; espera = t + 1500; if (nome === 'Pointing_Up') pausa(); else continua(); mostra(); }
+  conta = nome === ultimo ? conta + 1 : 1; ultimo = nome; mostra(nome, conta / precisa);
+  if (conta >= precisa) { conta = 0; ultimo = ''; espera = t + 1500; if (nome === 'Pointing_Up') pausa(); else continua(); mostra(); }
 }
 carrega();
 // ---------- movable, resizable text box ----------
