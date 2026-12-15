@@ -355,7 +355,8 @@ $('fecha').onclick = () => $('salvo').style.display = 'none';
 $('gestos').onclick = () => { st.gestos = !st.gestos; ui(); mostra(); };
 
 // ---------- gestures: only when BOTH hands make the same sign ----------
-let vistos = [], maos = 0;
+let vistos = [], maos = 0, gcria = null, modo = 'GPU', erros = 0, gerro = '';
+const gc = document.createElement('canvas'), gx = gc.getContext('2d', {willReadFrequently: true});
 const EMO = {Pointing_Up: '☝️', Open_Palm: '✋', Closed_Fist: '✊', Victory: '✌️', Thumb_Up: '👍', Thumb_Down: '👎', ILoveYou: '🤟', None: '·'};
 let rg = null, ultimo = '', conta = 0, espera = 0, tGest = 0;
 const PRECISA = 5; // ~0.6 s at 10 checks per second
@@ -365,6 +366,7 @@ function mostra(nome, frac) {
   if (!rg) return;
   g.className = 'ok';
   const ve = maos ? ` · vejo ${maos} ${maos > 1 ? 'mãos' : 'mão'} ${vistos.map(v => EMO[v] || '·').join(' ')}` : ' · não vejo mãos';
+  if (gerro) { g.firstChild.textContent = '✋✋ erro nos gestos: ' + gerro; return; }
   g.firstChild.textContent = (nome === 'Pointing_Up' ? '☝️☝️ pausando…' : nome === 'Open_Palm' ? '✋✋ continuando…' : '✋✋ gestos ligados') + ve + (rec ? '' : ' (grave para usar)');
   g.lastChild.style.width = (frac ? Math.round(frac * 100) : 0) + '%';
 }
@@ -373,7 +375,8 @@ async function carrega() {
     const m = await import('../gestos/lib/vision_bundle.mjs');
     const fs = await m.FilesetResolver.forVisionTasks('../gestos/lib');
     const op = d => ({baseOptions: {modelAssetPath: '../gestos/lib/gesture_recognizer.task', delegate: d}, runningMode: 'VIDEO', numHands: 2});
-    try { rg = await m.GestureRecognizer.createFromOptions(fs, op('GPU')); } catch (e) { rg = await m.GestureRecognizer.createFromOptions(fs, op('CPU')); }
+    gcria = d => m.GestureRecognizer.createFromOptions(fs, op(d));
+    try { rg = await gcria('GPU'); } catch (e) { rg = await gcria('CPU'); modo = 'CPU'; }
     mostra(); setInterval(olha, 100);
   } catch (e) { $('gesto').firstChild.textContent = '✋✋ gestos não carregaram (' + (e.message || e) + ')'; }
 }
@@ -382,10 +385,18 @@ function olha() {
   const t = performance.now(); if (t <= tGest) return; tGest = t;
   let nome = '';
   try {
-    const r = rg.recognizeForVideo(vid, t), gs = (r.gestures || []).map(x => x[0]).filter(c => c && c.score > 0.45);
+    const W = 320, H = Math.round(W * (vid.videoHeight || 16) / (vid.videoWidth || 9));
+    if (gc.width !== W || gc.height !== H) { gc.width = W; gc.height = H; }
+    gx.drawImage(vid, 0, 0, W, H);
+    const r = rg.recognizeForVideo(gc, t), gs = (r.gestures || []).map(x => x[0]).filter(c => c && c.score > 0.45);
     vistos = gs.map(c => c.categoryName); maos = (r.landmarks || []).length;
     if (gs.length >= 2 && gs[0].categoryName === gs[1].categoryName) nome = gs[0].categoryName;
-  } catch (e) { return; }
+    erros = 0; gerro = '';
+  } catch (e) {
+    erros++; gerro = String(e.message || e).slice(0, 60); mostra();
+    if (erros > 5 && modo === 'GPU' && gcria) { modo = 'CPU'; const velho = rg; rg = null; gcria('CPU').then(x => { rg = x; erros = 0; try { velho.close(); } catch (_) {} }).catch(() => { rg = velho; }); }
+    return;
+  }
   const util = (nome === 'Pointing_Up' && rec && rec.state === 'recording') || (nome === 'Open_Palm' && rec && rec.state === 'paused');
   if (!util || t < espera) { ultimo = ''; conta = 0; mostra(); return; }
   conta = nome === ultimo ? conta + 1 : 1; ultimo = nome; mostra(nome, conta / PRECISA);
