@@ -1,0 +1,2 @@
+vosk.js: vosk-browser 0.0.8 (https://github.com/ccoreilly/vosk-browser), Apache License 2.0.
+modelo-pt.tar.gz: vosk-model-small-pt-0.3 (https://alphacephei.com/vosk/models), Apache License 2.0, repacked from the original zip without changes.

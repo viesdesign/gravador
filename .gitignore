@@ -11,3 +11,7 @@
 !gestos/lib/LICENSE
 !maos/
 !maos/index.html
+!voz/
+!voz/vosk.js
+!voz/modelo-pt.tar.gz
+!voz/LICENCAS.txt
