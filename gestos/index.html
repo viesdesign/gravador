@@ -63,7 +63,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
     <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
     <button id="amenos">A−</button><button id="amais">A+</button>
-    <button id="foco">Foco</button><button id="gestos">✋ Gestos</button><button id="cam">📷</button><button id="vira" aria-label="Virar o texto">🙃 Virar texto</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
+    <button id="foco">Foco</button><button id="gestos">✋ Gestos</button><button id="cam">📷</button><button id="vira" aria-label="Virar o texto">🙃 Virar texto</button><button id="zmenos" aria-label="Menos zoom">🔍−</button><span class="v" id="zval"></span><button id="zmais" aria-label="Mais zoom">🔍+</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
   </div>
   <span id="tempo"></span><span id="dim"></span>
   <div class="grande"><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
@@ -78,6 +78,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li>Celular <b>deitado</b> (horizontal), no tripé, com a <b>câmera traseira</b> virada para você. Espelhe a tela na TV (Smart View) para ver o texto.</li>
     <li>Toque em "Ligar a câmera" e permita câmera e microfone. 📷 troca entre a câmera traseira e a frontal.</li>
     <li><b>Gestos:</b> ☝️ <b>1 dedo</b> levantado por meio segundo <b>pausa</b> a gravação. ✋ <b>Mão aberta</b> (5 dedos) por meio segundo <b>continua</b>. Toca um bipe e o aviso aparece na tela. O gesto em si eu corto na edição.</li>
+    <li><b>🔍− / 🔍+</b> dão zoom na imagem, e o zoom vai para o vídeo gravado. Dá para mudar até no meio da gravação.</li>
     <li>O texto passa por cima da imagem: leia na linha laranja. Se ele aparecer de cabeça para baixo na TV, toque em <b>🙃 Virar texto</b> (o celular guarda a escolha).</li>
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
     <li><b>Foco</b> deixa o texto numa faixa curta, colada na câmera: o olho quase não se mexe.</li>
@@ -151,7 +152,7 @@ async function liga() {
     });
     vid.classList.toggle('espelho', !st.traseira);
     vid.srcObject = stream; await vid.play().catch(() => {});
-    ajusta(); vid.onresize = ajusta;
+    ajusta(); vid.onresize = ajusta; preparaZoom();
     $('inicio').style.display = 'none'; ui();
   } catch (e) {
     $('err').textContent = 'Não consegui ligar a câmera (' + (e.name || e) + '). Confira se o Chrome tem permissão de câmera e microfone (cadeado ao lado do endereço) e tente de novo.';
@@ -161,18 +162,37 @@ function ajusta() { const w = vid.videoWidth, hh = vid.videoHeight; if (!w) retu
 async function acorda() { try { if ('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec) acorda(); });
 
+// ---------- zoom: the camera's own zoom when the phone offers it, otherwise a centre crop ----------
+let zcap = null;
+function preparaZoom() {
+  zcap = null;
+  try { const c = stream.getVideoTracks()[0].getCapabilities(); if (c.zoom && c.zoom.max > c.zoom.min) zcap = c.zoom; } catch (e) {}
+  if (!st.zoom) st.zoom = 1;
+  aplicaZoom();
+}
+function aplicaZoom() {
+  if (zcap) {
+    st.zoom = Math.min(zcap.max, Math.max(zcap.min, st.zoom));
+    stream.getVideoTracks()[0].applyConstraints({advanced: [{zoom: st.zoom}]}).catch(() => {});
+    vid.style.transform = '';
+  } else {
+    st.zoom = Math.min(3, Math.max(1, st.zoom));
+    vid.style.transform = (st.traseira ? '' : 'scaleX(-1) ') + `scale(${st.zoom})`;
+  }
+  $('zval').textContent = st.zoom.toFixed(1) + 'x'; save();
+}
+function passoZoom(dir) { if (!stream) return; const s = st.zoom < 1 ? 0.1 : 0.2; st.zoom = Math.round((st.zoom + dir * s) * 10) / 10; aplicaZoom(); }
 // ---------- vertical: if the camera delivers a landscape picture, record a 9:16 centre crop ----------
 let corte = null, tamanho = '';
 function fonteVertical() {
   const w = vid.videoWidth, hh = vid.videoHeight;
-  tamanho = w ? `${w}x${hh}` : ''; return stream; // record the whole frame; reframing happens in the edit
-  if (!w || hh >= w) return stream;
-  const cw = Math.round(hh * 9 / 16 / 2) * 2, cv = document.createElement('canvas'); cv.width = cw; cv.height = hh;
-  const g = cv.getContext('2d'), x = (w - cw) / 2;
-  const desenha = () => g.drawImage(vid, x, 0, cw, hh, 0, 0, cw, hh);
+  tamanho = w ? `${w}x${hh}` : '';
+  if (zcap || !w) return stream; // the camera zooms by itself: record its picture as it is
+  // no camera zoom: draw a centre crop of the current zoom on a canvas and record that
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; const g = cv.getContext('2d');
+  const desenha = () => { const z = st.zoom || 1, cw = w / z, ch = hh / z; g.drawImage(vid, (w - cw) / 2, (hh - ch) / 2, cw, ch, 0, 0, w, hh); };
   desenha(); corte = setInterval(desenha, 1000 / 30);
   const out = cv.captureStream(30); stream.getAudioTracks().forEach(t => out.addTrack(t));
-  tamanho = `${cw}x${hh} (cortado de ${w}x${hh})`;
   return out;
 }
 // ---------- recording ----------
@@ -249,6 +269,7 @@ $('fecha').onclick = () => $('salvo').style.display = 'none';
 $('cam').onclick = () => { if (rec) return; st.traseira = !st.traseira; ui(); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; liga(); } };
 $('gestos').onclick = () => { st.gestos = !st.gestos; ui(); mostra(); };
 $('vira').onclick = () => { st.vira = !st.vira; ui(); };
+$('zmenos').onclick = () => passoZoom(-1); $('zmais').onclick = () => passoZoom(1);
 
 // ---------- gestures ----------
 let rg = null, ultimo = '', conta = 0, espera = 0, tGest = 0;
