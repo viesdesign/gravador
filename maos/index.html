@@ -199,9 +199,37 @@ function pausa() {
 }
 function continua() { if (!rec || rec.state !== 'paused') return; bipe(880); setTimeout(pausa, 350); }
 function fim() { if (!rec) return; if (rec.state === 'recording') tAcum += performance.now() - t0; texto(false); rec.stop(); if (corte) { clearInterval(corte); corte = null; } }
-function pronto() {
+// ---------- MediaRecorder MP4s come out with duration 0 in the header: write the real one ----------
+async function ajustaDuracao(b, ms) {
+  try {
+    const head = new Uint8Array(await b.slice(0, Math.min(b.size, 1 << 20)).arrayBuffer());
+    const dv = new DataView(head.buffer);
+    const tipoB = o => String.fromCharCode(head[o + 4], head[o + 5], head[o + 6], head[o + 7]);
+    const filhos = (ini, fim) => { const r = {}; let o = ini; while (o + 8 <= fim) { const s = dv.getUint32(o); if (s < 8 || o + s > fim) return null; (r[tipoB(o)] = r[tipoB(o)] || []).push(o); o += s; } return r; };
+    const topo = filhos(0, head.length) || {};
+    let moov = -1, o = 0;
+    while (o + 8 <= head.length) { const s = dv.getUint32(o); if (s < 8) return b; if (tipoB(o) === 'moov') { moov = o; break; } o += s; }
+    if (moov < 0) return b;
+    const msz = dv.getUint32(moov); if (moov + msz > head.length) return b;
+    const mv = filhos(moov + 8, moov + msz); if (!mv || !mv.mvhd) return b;
+    const mvhd = mv.mvhd[0], v = head[mvhd + 8], ts = dv.getUint32(mvhd + (v === 1 ? 28 : 20));
+    const dur = Math.round(ms / 1000 * ts);
+    const p64 = (at, x) => { dv.setUint32(at, Math.floor(x / 4294967296)); dv.setUint32(at + 4, x >>> 0); };
+    if (v === 1) p64(mvhd + 32, dur); else dv.setUint32(mvhd + 24, dur >>> 0);
+    (mv.trak || []).forEach(t => { const k = filhos(t + 8, t + dv.getUint32(t)); if (!k || !k.tkhd) return; const h = k.tkhd[0]; if (head[h + 8] === 1) p64(h + 36, dur); else dv.setUint32(h + 28, dur >>> 0); });
+    if (!mv.mvex) return new Blob([head.subarray(0, moov + msz), b.slice(moov + msz)], {type: b.type});
+    const mvex = mv.mvex[0], ex = filhos(mvex + 8, mvex + dv.getUint32(mvex));
+    if (ex && ex.mehd) { const m = ex.mehd[0]; if (head[m + 8] === 1) p64(m + 12, dur); else dv.setUint32(m + 12, dur >>> 0); return new Blob([head.subarray(0, moov + msz), b.slice(moov + msz)], {type: b.type}); }
+    const mehd = new Uint8Array(20), dm = new DataView(mehd.buffer);
+    dm.setUint32(0, 20); mehd.set([109, 101, 104, 100], 4); mehd[8] = 1; dm.setUint32(12, Math.floor(dur / 4294967296)); dm.setUint32(16, dur >>> 0);
+    dv.setUint32(moov, msz + 20); dv.setUint32(mvex, dv.getUint32(mvex) + 20);
+    return new Blob([head.subarray(0, mvex + 8), mehd, head.subarray(mvex + 8, moov + msz), b.slice(moov + msz)], {type: b.type});
+  } catch (e) { return b; }
+}
+async function pronto() {
   const mt = rec.mimeType || 'video/webm', ext = mt.includes('mp4') ? 'mp4' : 'webm';
   blob = new Blob(partes, {type: mt.split(';')[0]});
+  if (ext === 'mp4') blob = await ajustaDuracao(blob, tAcum);
   const d = new Date(), h = `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`;
   nome = `gravacao-celular-${d.getDate()}-${d.getMonth() + 1}-${h}.${ext}`;
   const s = tamanho;
