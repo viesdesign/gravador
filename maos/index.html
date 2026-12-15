@@ -30,7 +30,7 @@ button:disabled{opacity:.35}
 button:focus-visible{outline:2px solid var(--acc)}
 #rec{width:76px;height:76px;border-radius:50%;background:var(--red);border:5px solid #fff;font-size:0;padding:0}
 #rec.on{border-radius:22px;width:76px}
-#pausa,#fim{width:64px;height:52px;border-radius:26px}
+#pausa,#fim,#reco{width:64px;height:52px;border-radius:26px}
 .grande{display:flex;gap:22px;align-items:center}
 #tempo{font:700 15px system-ui;min-height:20px;text-shadow:0 1px 3px #000}
 #tempo.rec{color:var(--red)}
@@ -65,7 +65,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <button id="foco">Foco</button><button id="gestos">✋✋ Gestos</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
   </div>
   <span id="tempo"></span><span id="dim"></span>
-  <div class="grande"><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
+  <div class="grande"><button id="reco" disabled aria-label="Recomeçar do zero">↺</button><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
 </div>
 <div id="girar"><div>Deixe o celular em pé 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na vertical.</span></div></div>
 
@@ -81,6 +81,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
     <li><b>Foco</b> deixa o texto numa faixa curta, colada na câmera: o olho quase não se mexe.</li>
     <li><b>Gestos com as duas mãos:</b> ☝️☝️ <b>as duas mãos com 1 dedo</b> levantado por meio segundo <b>pausam</b> a gravação. ✋✋ <b>As duas mãos abertas</b> (10 dedos) por meio segundo <b>continuam</b>. Uma mão só não faz nada, então pode gesticular à vontade. Toca um bipe e o aviso aparece na tela. O gesto eu corto na edição.</li>
+    <li><b>↺ Recomeçar:</b> toque duas vezes e a gravação atual é apagada, sem salvar. O texto volta ao começo e é só tocar em Gravar de novo.</li>
     <li>O botão vermelho grava e solta o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ termina e salva.</li>
   </ol>
   <p class="erro" id="err"></p>
@@ -178,12 +179,13 @@ function fonteVertical() {
 }
 // ---------- recording ----------
 function tipo() { for (const t of ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t; return ''; }
+let avisoT = '';
 const seg = () => Math.floor((tAcum + (rec && rec.state === 'recording' ? performance.now() - t0 : 0)) / 1000);
 const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-setInterval(() => { const tp = $('tempo'); if (!rec) { tp.textContent = ''; return; } tp.className = rec.state === 'recording' ? 'rec' : ''; tp.textContent = (rec.state === 'recording' ? '● ' : '❚❚ ') + mmss(seg()); }, 250);
+setInterval(() => { const tp = $('tempo'); if (!rec) { tp.textContent = avisoT; return; } tp.className = rec.state === 'recording' ? 'rec' : ''; tp.textContent = (rec.state === 'recording' ? '● ' : '❚❚ ') + mmss(seg()); }, 250);
 function gravar() {
   if (!stream || rec) return;
-  partes = []; blob = null;
+  partes = []; blob = null; avisoT = '';
   const fonte = fonteVertical();
   try { rec = new MediaRecorder(fonte, {mimeType: tipo(), videoBitsPerSecond: 10000000, audioBitsPerSecond: 160000}); }
   catch (e) { rec = new MediaRecorder(fonte); }
@@ -200,6 +202,21 @@ function pausa() {
   ui();
 }
 function continua() { if (!rec || rec.state !== 'paused') return; bipe(880); setTimeout(pausa, 350); }
+function recomeca() {
+  if (!rec) return;
+  const b = $('reco');
+  if (!b.dataset.arma) { b.dataset.arma = '1'; b.textContent = 'Apagar?'; b.style.width = 'auto'; setTimeout(() => { delete b.dataset.arma; b.textContent = '↺'; b.style.width = ''; }, 3000); return; }
+  delete b.dataset.arma; b.textContent = '↺'; b.style.width = '';
+  texto(false);
+  rec.ondataavailable = null;
+  rec.onstop = () => {
+    partes = []; blob = null; rec = null; tAcum = 0; y = 0; aplica();
+    if (wl) { wl.release().catch(() => {}); wl = null; }
+    avisoT = 'Apagado ↺ toque em Gravar para começar de novo';
+    bipe(440); ui();
+  };
+  rec.stop(); if (corte) { clearInterval(corte); corte = null; }
+}
 function fim() { if (!rec) return; if (rec.state === 'recording') tAcum += performance.now() - t0; texto(false); rec.stop(); if (corte) { clearInterval(corte); corte = null; } }
 // ---------- MediaRecorder MP4s come out with duration 0 in the header: write the real one ----------
 async function ajustaDuracao(b, ms) {
@@ -254,7 +271,7 @@ function ui() {
   $('vel').textContent = 'v' + st.vel;
   $('play').textContent = rodando ? '❚❚ Texto' : '▶ Texto';
   $('rec').disabled = !stream || !!rec;
-  $('pausa').disabled = !rec; $('fim').disabled = !rec;
+  $('pausa').disabled = !rec; $('fim').disabled = !rec; $('reco').disabled = !rec;
   $('rec').classList.toggle('on', !!rec);
   $('pausa').textContent = rec && rec.state === 'paused' ? '▶' : '❚❚';
   $('parado').style.display = rec && rec.state === 'paused' ? 'grid' : 'none';
@@ -262,7 +279,7 @@ function ui() {
   save();
 }
 $('ligar').onclick = liga;
-$('rec').onclick = gravar; $('pausa').onclick = pausa; $('fim').onclick = fim;
+$('rec').onclick = gravar; $('reco').onclick = recomeca; $('pausa').onclick = pausa; $('fim').onclick = fim;
 $('play').onclick = () => texto(!rodando);
 $('volta').onclick = () => { const k = atual(); irPara(Math.max(0, y < 2 ? 0 : (rolo.querySelector(`p[data-k="${k}"]`).offsetTop < y + linhaY() - st.fs ? k : k - 1))); };
 $('lento').onclick = () => { st.vel = Math.max(1, st.vel - 1); ui(); };
@@ -338,14 +355,17 @@ $('fecha').onclick = () => $('salvo').style.display = 'none';
 $('gestos').onclick = () => { st.gestos = !st.gestos; ui(); mostra(); };
 
 // ---------- gestures: only when BOTH hands make the same sign ----------
+let vistos = [], maos = 0;
+const EMO = {Pointing_Up: '☝️', Open_Palm: '✋', Closed_Fist: '✊', Victory: '✌️', Thumb_Up: '👍', Thumb_Down: '👎', ILoveYou: '🤟', None: '·'};
 let rg = null, ultimo = '', conta = 0, espera = 0, tGest = 0;
-const PRECISA = 6; // ~0.6 s at 10 checks per second
+const PRECISA = 5; // ~0.6 s at 10 checks per second
 function mostra(nome, frac) {
   const g = $('gesto');
   if (!st.gestos) { g.firstChild.textContent = '✋✋ gestos desligados'; g.className = ''; g.lastChild.style.width = 0; return; }
   if (!rg) return;
   g.className = 'ok';
-  g.firstChild.textContent = nome === 'Pointing_Up' ? '☝️☝️ pausando…' : nome === 'Open_Palm' ? '✋✋ continuando…' : '✋✋ gestos ligados';
+  const ve = maos ? ` · vejo ${maos} ${maos > 1 ? 'mãos' : 'mão'} ${vistos.map(v => EMO[v] || '·').join(' ')}` : ' · não vejo mãos';
+  g.firstChild.textContent = (nome === 'Pointing_Up' ? '☝️☝️ pausando…' : nome === 'Open_Palm' ? '✋✋ continuando…' : '✋✋ gestos ligados') + ve + (rec ? '' : ' (grave para usar)');
   g.lastChild.style.width = (frac ? Math.round(frac * 100) : 0) + '%';
 }
 async function carrega() {
@@ -362,8 +382,9 @@ function olha() {
   const t = performance.now(); if (t <= tGest) return; tGest = t;
   let nome = '';
   try {
-    const r = rg.recognizeForVideo(vid, t), gs = (r.gestures || []).map(x => x[0]).filter(c => c && c.score > 0.6);
-    if (gs.length === 2 && gs[0].categoryName === gs[1].categoryName) nome = gs[0].categoryName;
+    const r = rg.recognizeForVideo(vid, t), gs = (r.gestures || []).map(x => x[0]).filter(c => c && c.score > 0.45);
+    vistos = gs.map(c => c.categoryName); maos = (r.landmarks || []).length;
+    if (gs.length >= 2 && gs[0].categoryName === gs[1].categoryName) nome = gs[0].categoryName;
   } catch (e) { return; }
   const util = (nome === 'Pointing_Up' && rec && rec.state === 'recording') || (nome === 'Open_Palm' && rec && rec.state === 'paused');
   if (!util || t < espera) { ultimo = ''; conta = 0; mostra(); return; }
