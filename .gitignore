@@ -9,3 +9,5 @@
 !gestos/lib/vision_wasm_internal.wasm
 !gestos/lib/gesture_recognizer.task
 !gestos/lib/LICENSE
+!maos/
+!maos/index.html
