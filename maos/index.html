@@ -236,6 +236,7 @@ async function pronto() {
   $('info').textContent = `${nome} · ${mmss(Math.floor(tAcum / 1000))} · ${(blob.size / 1048576).toFixed(0)} MB ${s ? '· ' + s : ''}. Salve no celular ou mande direto para o Drive.`;
   rec = null; if (wl) { wl.release().catch(() => {}); wl = null; }
   $('salvo').style.display = 'grid'; ui();
+  baixa(); $('info').textContent += ' Já salvei uma cópia no celular (Downloads).';
 }
 function baixa() { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
 async function compartilha() {
