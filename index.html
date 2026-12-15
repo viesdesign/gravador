@@ -86,7 +86,9 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
 <div class="modal" id="salvo"><div>
   <h2>Vídeo pronto ✓</h2>
   <p id="info"></p>
-  <div class="lin" style="justify-content:flex-end"><button id="compart">Enviar (Drive, WhatsApp…)</button><button class="ok" id="baixar">Salvar no celular</button><button id="fecha">Fechar</button></div>
+  <div class="lin" style="justify-content:center"><button class="ok" id="drive" style="font-size:20px;padding:14px 28px">Salvar no Drive</button></div>
+  <div class="lin" id="outras" hidden style="justify-content:center"><button id="baixar">Salvar no celular</button><button id="compart">Enviar (WhatsApp…)</button></div>
+  <div class="lin" style="justify-content:space-between"><a href="#" id="maisop" style="color:var(--soft);font-size:13px">outras opções</a><button id="fecha" hidden>Fechar</button></div>
 </div></div>
 
 <script>
@@ -219,7 +221,8 @@ async function pronto() {
   const d = new Date(), h = `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`;
   nome = `gravacao-celular-${d.getDate()}-${d.getMonth() + 1}-${h}.${ext}`;
   const s = tamanho;
-  $('info').textContent = `${nome} · ${mmss(Math.floor(tAcum / 1000))} · ${(blob.size / 1048576).toFixed(0)} MB ${s ? '· ' + s : ''}. Salve no celular ou mande direto para o Drive.`;
+  $('info').textContent = `${nome} · ${mmss(Math.floor(tAcum / 1000))} · ${(blob.size / 1048576).toFixed(0)} MB ${s ? '· ' + s : ''}. Toque em Salvar no Drive.`;
+  salvoDrive = false; $('drive').textContent = 'Salvar no Drive'; $('fecha').hidden = true; $('outras').hidden = true; $('maisop').hidden = false;
   rec = null; if (wl) { wl.release().catch(() => {}); wl = null; }
   $('salvo').style.display = 'grid'; ui();
   baixa(); $('info').textContent += ' Já salvei uma cópia no celular (Downloads).';
@@ -256,6 +259,65 @@ $('cancela').onclick = () => $('colar').style.display = 'none';
 $('usa').onclick = () => { const t = $('area').value.split(/\n\s*\n/).map(s => s.trim().replace(/\s*\n\s*/g, ' ')).filter(Boolean); st.texto = t.length ? t : null; y = 0; $('colar').style.display = 'none'; monta(); };
 $('btajuda').onclick = () => $('inicio').style.display = 'grid';
 $('baixar').onclick = baixa; $('compart').onclick = compartilha;
+// ---------- save straight to the viewer's own Google Drive (only files this app creates: drive.file) ----------
+const CLIENT_ID = '569133840397-ac7tktap97n1lib77m6evaa20liesugb.apps.googleusercontent.com';
+const PASTAS = ['VÍDEOS DO GRAVADOR'];
+let tc = null, tok = null, tokAte = 0, pedido = null;
+if (CLIENT_ID.endsWith('.apps.googleusercontent.com')) {
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onload = () => {
+    tc = google.accounts.oauth2.initTokenClient({client_id: CLIENT_ID, scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: r => { if (r.access_token) { tok = r.access_token; tokAte = Date.now() + (r.expires_in - 60) * 1000; if (pedido) { const f = pedido; pedido = null; f(); } } }});
+    $('drive').hidden = false;
+  };
+  document.head.appendChild(s);
+}
+let salvoDrive = false;
+const api = (u, o = {}) => fetch(u, Object.assign({}, o, {headers: Object.assign({Authorization: 'Bearer ' + tok}, o.headers || {})}));
+async function pasta(nome, pai) {
+  const q = encodeURIComponent(`name='${nome.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false` + (pai ? ` and '${pai}' in parents` : ''));
+  const r = await (await api(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&spaces=drive`)).json();
+  if (r.files && r.files.length) return r.files[0].id;
+  const c = await api('https://www.googleapis.com/drive/v3/files?fields=id', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: nome, mimeType: 'application/vnd.google-apps.folder', parents: pai ? [pai] : undefined})});
+  return (await c.json()).id;
+}
+async function sobe() {
+  const info = $('info');
+  try {
+    $('drive').disabled = true;
+    info.textContent = 'Preparando a pasta no Drive…';
+    let pai = null; for (const n of PASTAS) pai = await pasta(n, pai);
+    const tipoF = nome.endsWith('.mp4') ? 'video/mp4' : 'video/webm';
+    const ini = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {method: 'POST',
+      headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': tipoF, 'X-Upload-Content-Length': String(blob.size)},
+      body: JSON.stringify({name: nome, parents: [pai]})});
+    if (!ini.ok) throw new Error('início ' + ini.status);
+    const url = ini.headers.get('Location'), N = blob.size, PEDACO = 32 * 262144;
+    let at = 0;
+    while (at < N) {
+      const fim = Math.min(N, at + PEDACO);
+      let r, tent = 0;
+      while (true) {
+        try { r = await fetch(url, {method: 'PUT', headers: {'Content-Range': `bytes ${at}-${fim - 1}/${N}`}, body: blob.slice(at, fim)}); break; }
+        catch (e) { if (++tent > 5) throw e; info.textContent = 'Internet oscilou, tentando de novo…'; await new Promise(ok => setTimeout(ok, 2000 * tent)); }
+      }
+      if (r.status === 308) { const g = r.headers.get('Range'); at = g ? +g.split('-')[1] + 1 : fim; }
+      else if (r.ok) at = N;
+      else throw new Error('envio ' + r.status);
+      info.textContent = `Enviando para o Drive… ${Math.round(at / N * 100)}% (não feche esta tela)`;
+    }
+    info.textContent = `Salvo no Drive ✓  ${PASTAS.join(' › ')} › ${nome}`; salvoDrive = true; $('drive').textContent = 'Salvo ✓'; $('fecha').hidden = false;
+  } catch (e) {
+    info.textContent = 'Não consegui salvar no Drive (' + (e.message || e) + '). Toque de novo em Salvar no Drive. Se não for, use Salvar no celular.'; $('outras').hidden = false;
+  } finally { $('drive').disabled = false; }
+}
+$('drive').onclick = () => {
+  if (!blob || salvoDrive) return;
+  if (!tc) { $('info').textContent = 'O Drive ainda está carregando. Espere 2 segundos e toque de novo.'; return; }
+  if (tok && Date.now() < tokAte) sobe(); else { pedido = sobe; tc.requestAccessToken({prompt: tok ? '' : 'consent'}); }
+};
+$('maisop').onclick = e => { e.preventDefault(); $('outras').hidden = false; $('maisop').hidden = true; $('fecha').hidden = false; };
 $('fecha').onclick = () => $('salvo').style.display = 'none';
 // ---------- movable, resizable text box ----------
 const BOX0 = {x:0.03, y:0.01, w:0.94, h:0.38}, FOCO0 = {x:0.14, y:0, w:0.72, h:0.14};
