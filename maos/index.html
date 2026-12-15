@@ -70,7 +70,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
 <div id="girar"><div>Deixe o celular em pé 🔄<br><span style="color:var(--soft);font-size:15px">O vídeo é gravado na vertical.</span></div></div>
 
 <div id="gesto">✋✋ gestos: carregando…<i></i></div>
-<div id="parado"><div>❚❚ Pausado<small>mostre a mão aberta ✋ para continuar</small></div></div>
+<div id="parado"><div>❚❚ Pausado<small>bata 👏👏 duas palmas (ou ✋ mão aberta) para continuar</small></div></div>
 
 <div class="modal" id="inicio"><div>
   <h2>Gravador com gestos</h2>
@@ -80,6 +80,8 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li>A câmera ocupa a tela toda, como no Reels. O texto passa por cima, logo abaixo da lente: leia na linha laranja.</li>
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
     <li><b>Foco</b> deixa o texto numa faixa curta, colada na câmera: o olho quase não se mexe.</li>
+    <li><b>👏👏 Duas palmas seguidas</b>, firmes e rápidas, pausam a gravação. Mais duas palmas continuam. Funciona de longe, pelo som. A barrinha do aviso pisca a cada palma que ele ouve.</li>
+    <li><b>Controle Bluetooth</b> (controle de selfie ou passador de slides): qualquer botão dele pausa e continua.</li>
     <li><b>Gestos:</b> ☝️ <b>1 dedo levantado</b> pausa a gravação. ✋ <b>A mão aberta</b> continua. Com <b>uma mão</b>, segure parado por pouco mais de 1 segundo. Com <b>as duas mãos</b> fazendo o mesmo gesto, basta meio segundo. Toca um bipe e o aviso aparece na tela. O gesto eu corto na edição.</li>
     <li><b>↺ Recomeçar:</b> toque duas vezes e a gravação atual é apagada, sem salvar. O texto volta ao começo e é só tocar em Gravar de novo.</li>
     <li>O botão vermelho grava e solta o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ termina e salva.</li>
@@ -405,6 +407,46 @@ function olha() {
   if (conta >= precisa) { conta = 0; ultimo = ''; espera = t + 1500; if (nome === 'Pointing_Up') pausa(); else continua(); mostra(); }
 }
 carrega();
+// ---------- double clap (local sound analysis, nothing leaves the phone) ----------
+let pa = null, palmas = [], baseRms = 0.01, ultPalma = 0, ultAcao = 0;
+function alterna(origem) {
+  const t = performance.now(); if (t - ultAcao < 1500 || !rec) return;
+  ultAcao = t; espera = t + 1500;
+  const ia = rec.state === 'recording';
+  if (ia) pausa(); else continua();
+  const g = $('gesto'); g.firstChild.textContent = (origem === 'palma' ? '👏👏 ' : '🔘 ') + (ia ? 'pausado' : 'continuando…');
+}
+function preparaPalmas() {
+  if (pa || !stream || !stream.getAudioTracks().length) { if (pa) pa.ctx.resume(); return; }
+  try {
+    const ctx = new AudioContext(), src = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+    const an = ctx.createAnalyser(); an.fftSize = 512; src.connect(an);
+    pa = {ctx, an, buf: new Float32Array(512), prev: 0.01};
+    ctx.resume();
+    setInterval(ouve, 12);
+  } catch (e) { pa = null; }
+}
+function ouve() {
+  if (!pa || !rec) return;
+  pa.an.getFloatTimeDomainData(pa.buf);
+  let s = 0, pk = 0; for (const v of pa.buf) { s += v * v; const a = Math.abs(v); if (a > pk) pk = a; }
+  const rms = Math.sqrt(s / pa.buf.length), t = performance.now();
+  const subida = rms / Math.max(pa.prev, 0.002);
+  pa.prev = rms;
+  if (rms < baseRms * 3) baseRms = baseRms * 0.995 + rms * 0.005;
+  if (pk > 0.25 && subida > 3.5 && rms > baseRms * 6 && t - ultPalma > 120) {
+    ultPalma = t; palmas = palmas.filter(x => t - x < 900); palmas.push(t);
+    const g = $('gesto'); g.lastChild.style.width = (palmas.length >= 2 ? 100 : 50) + '%'; setTimeout(() => { g.lastChild.style.width = 0; }, 400);
+    if (palmas.length >= 2 && t - palmas[palmas.length - 2] > 150) { palmas = []; alterna('palma'); }
+  }
+}
+setInterval(preparaPalmas, 1000);
+$('rec').addEventListener('click', preparaPalmas);
+// ---------- Bluetooth remote / keyboard: any key toggles pause ----------
+document.addEventListener('keydown', e => {
+  if (!rec || document.activeElement === $('area')) return;
+  if (['Enter', ' ', 'PageDown', 'PageUp', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'AudioVolumeUp', 'AudioVolumeDown', 'MediaPlayPause', 'b', 'B', '.'].includes(e.key)) { e.preventDefault(); alterna('botao'); }
+});
 // ---------- movable, resizable text box ----------
 const BOX0 = {x:0.03, y:0.01, w:0.94, h:0.38}, FOCO0 = {x:0.14, y:0, w:0.72, h:0.14};
 const chave = () => st.foco ? 'boxFoco' : 'box', box0 = () => st.foco ? FOCO0 : BOX0;
