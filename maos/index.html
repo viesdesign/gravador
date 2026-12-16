@@ -327,7 +327,7 @@ async function sobe() {
       headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': tipoF, 'X-Upload-Content-Length': String(blob.size)},
       body: JSON.stringify({name: nome, parents: [pai]})});
     if (!ini.ok) throw new Error('início ' + ini.status);
-    const url = ini.headers.get('Location'), N = blob.size, PEDACO = 32 * 262144;
+    const url = ini.headers.get('Location'), N = blob.size, PEDACO = 128 * 262144;
     let at = 0;
     while (at < N) {
       const fim = Math.min(N, at + PEDACO);
@@ -458,10 +458,16 @@ function ligaVoz() {
   if (!vz || vzRec || !pa) return;
   try {
     const ctx = pa.ctx;
-    vzRec = new vz.KaldiRecognizer(ctx.sampleRate, JSON.stringify(['pausa', 'continua', '[unk]']));
+    // look-alike words act as decoys so ordinary speech is not forced onto "pausa"/"continua"
+    const ISCAS = ['passa', 'causa', 'pouca', 'posso', 'pausar', 'pausado', 'pasta', 'casa', 'pois', 'paz', 'continue', 'conta', 'contínua', 'contigo', 'continuar', 'continuou', 'cotidiana', 'com', 'que', 'e', 'a', 'o', 'de', 'para', 'não', 'isso', 'então', 'aqui', 'cliente', 'projeto'];
+    vzRec = new vz.KaldiRecognizer(ctx.sampleRate, JSON.stringify(['pausa', 'continua', ...ISCAS, '[unk]']));
+    vzRec.setWords(true);
     vzRec.on('result', m => {
-      const txt = ((m.result && m.result.text) || '').trim();
+      const r = m.result || {}, ws = r.result || [], txt = (r.text || '').trim();
       if (!txt) return;
+      vzOuvido = txt;
+      // only a word said on its own, clearly: one word in the whole phrase and high confidence
+      if (ws.length !== 1 || ws[0].conf < 0.9) return;
       vzOuvido = txt;
       if (txt === 'pausa' && rec && rec.state === 'recording') { alterna('voz'); vozSt('🎙️ ouvi “pausa”'); }
       else if (txt === 'continua' && rec && rec.state === 'paused') { alterna('voz'); vozSt('🎙️ ouvi “continua”'); }
