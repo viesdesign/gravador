@@ -467,7 +467,7 @@ function ligaVoz() {
       if (!txt) return;
       vzOuvido = txt;
       // only a word said on its own, clearly: one word in the whole phrase and high confidence
-      if (ws.length !== 1 || ws[0].conf < 0.9) return;
+      if (ws.length !== 1 || ws[0].conf < (txt === 'pausa' ? 0.85 : 0.6)) return;
       vzOuvido = txt;
       if (txt === 'pausa' && rec && rec.state === 'recording') { alterna('voz'); vozSt('🎙️ ouvi “pausa”'); }
       else if (txt === 'continua' && rec && rec.state === 'paused') { alterna('voz'); vozSt('🎙️ ouvi “continua”'); }
