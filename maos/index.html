@@ -315,13 +315,23 @@ $('usa').onclick = () => { const t = $('area').value.split(/\n\s*\n/).map(s => s
 // switch front/back camera: only the picture changes, the microphone (and voice control) stays the same
 async function trocaCam() {
   if (rec) return;
-  const novo = st.cam === 'user' ? 'environment' : 'user';
-  try {
-    const ns = await navigator.mediaDevices.getUserMedia({video: {facingMode: {exact: novo}, width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}}});
-    if (stream) { stream.getVideoTracks().forEach(t => { t.stop(); stream.removeTrack(t); }); ns.getVideoTracks().forEach(t => stream.addTrack(t)); vid.srcObject = null; vid.srcObject = stream; await vid.play().catch(() => {}); }
-    else ns.getTracks().forEach(t => t.stop());
-    st.cam = novo; save(); poeCam(); ajusta();
-  } catch (e) { $('tempo').textContent = 'Não consegui trocar de câmera (' + (e.name || e) + ').'; }
+  const novo = st.cam === 'user' ? 'environment' : 'user', V = {width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}};
+  $('tempo').textContent = 'trocando de câmera…';
+  // many phones cannot open two cameras at once: release the current one first
+  if (stream) stream.getVideoTracks().forEach(t => { t.stop(); stream.removeTrack(t); });
+  const tenta = async c => { try { return await navigator.mediaDevices.getUserMedia({video: Object.assign({}, V, c)}); } catch (e) { return null; } };
+  let ns = await tenta({facingMode: {exact: novo}});
+  if (!ns) { // fall back to picking the camera by its name
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const tras = c => /back|rear|tras|environment|traseira/i.test(c.label);
+    const alvo = cams.find(c => novo === 'environment' ? tras(c) : !tras(c)) || cams.find(c => c.deviceId !== ((stream && stream._dev) || ''));
+    if (alvo) ns = await tenta({deviceId: {exact: alvo.deviceId}});
+  }
+  if (!ns) ns = await tenta({facingMode: novo});
+  if (!ns) { ns = await tenta({facingMode: st.cam}); $('tempo').textContent = 'Não consegui ligar a outra câmera neste celular.'; }
+  else { st.cam = novo; save(); $('tempo').textContent = ''; }
+  if (ns && stream) { ns.getVideoTracks().forEach(t => stream.addTrack(t)); vid.srcObject = null; vid.srcObject = stream; await vid.play().catch(() => {}); }
+  poeCam(); ajusta(); ui();
 }
 function poeCam() { vid.classList.toggle('tras', st.cam === 'environment'); $('btcam').textContent = st.cam === 'environment' ? '📷 Traseira' : '📷 Frontal'; }
 $('btcam').onclick = trocaCam; poeCam();
