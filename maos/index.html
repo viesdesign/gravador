@@ -11,7 +11,8 @@ html,body{height:100%;margin:0;background:#000;color:var(--ink);font:16px/1.5 sy
 #vid{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}
 #vid.deitada{object-fit:contain}
 #dim{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));font:600 11px system-ui;color:rgba(255,255,255,.55)}
-#caixa{position:fixed;z-index:2;border-radius:16px;background:rgba(0,0,0,.55);box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+#giro{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2;pointer-events:none;transform-origin:0 0}
+#caixa{position:absolute;pointer-events:auto;border-radius:16px;background:rgba(0,0,0,.55);box-shadow:0 0 0 1px rgba(255,255,255,.12)}
 #tela{position:absolute;left:0;right:0;top:0;bottom:30px;overflow:hidden;touch-action:none;border-radius:16px 16px 0 0}
 #alca{position:absolute;left:0;right:40px;bottom:0;height:30px;display:grid;place-items:center;font:700 12px system-ui;color:rgba(255,255,255,.7);touch-action:none;cursor:move}
 #canto{position:absolute;right:0;bottom:0;width:40px;height:40px;display:grid;place-items:center;font-size:16px;color:rgba(255,255,255,.8);touch-action:none;cursor:nwse-resize}
@@ -46,7 +47,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
 .ok{background:var(--acc);color:#111}
 .erro{color:#ff8a7a}
 #girar{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:#111;z-index:4;font-size:18px}
-@media(orientation:landscape) and (max-height:700px){#girar{display:grid}}
+#btgiro.on{background:var(--acc);color:#111}
 #gesto{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top));z-index:3;font:700 13px system-ui;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,.55);color:var(--soft)}
 #gesto i{display:block;height:4px;margin-top:4px;border-radius:2px;background:var(--acc);width:0;transition:width .1s}
 #gesto.ok{color:#fff}
@@ -56,13 +57,13 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
 #gestos.on{background:var(--acc);color:#111}
 </style></head><body>
 <video id="vid" playsinline muted autoplay></video>
-<div id="caixa"><div id="tela"><div id="rolo"></div><div id="faixa"></div></div><div id="alca">⠿ arraste aqui para mover</div><div id="canto" aria-label="Mudar o tamanho">◢</div></div>
+<div id="giro"><div id="caixa"><div id="tela"><div id="rolo"></div><div id="faixa"></div></div><div id="alca">⠿ arraste aqui para mover</div><div id="canto" aria-label="Mudar o tamanho">◢</div></div></div>
 <div id="baixo">
   <div class="lin">
     <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
     <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
     <button id="amenos">A−</button><button id="amais">A+</button>
-    <button id="foco" hidden>Foco</button><button id="gestos" hidden>✋✋ Gestos</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
+    <button id="foco" hidden>Foco</button><button id="gestos" hidden>✋✋ Gestos</button><button id="btgiro" aria-label="Girar o texto">⟳ Girar</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
   </div>
   <span id="tempo"></span><span id="dim"></span>
   <div class="grande"><button id="reco" disabled aria-label="Recomeçar do zero">↺</button><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
@@ -76,13 +77,14 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
 <div class="modal" id="inicio"><div>
   <h2>Gravador com voz</h2>
   <ol>
-    <li>Celular <b>em pé</b>, no tripé, com a câmera na altura dos olhos.</li>
+    <li>Celular <b>em pé</b> (ou deitado, com ⟳ Girar), no tripé, com a câmera na altura dos olhos.</li>
     <li>Toque em "Ligar a câmera" e permita câmera e microfone.</li>
     <li>A câmera ocupa a tela toda, como no Reels. O texto passa por cima, logo abaixo da lente: leia na linha laranja.</li>
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
     <li><b>🎙️ Voz:</b> diga <b>“pausa”</b> sozinho, com uma pausinha antes e depois, e a gravação pausa. Diga <b>“continua”</b> e ela continua. O reconhecimento roda dentro do celular, sem internet. Na primeira vez ele leva um tempinho para carregar (o aviso lá em cima mostra).</li>
     <li><b>Controle Bluetooth</b> (controle de selfie ou passador de slides): qualquer botão dele pausa e continua.</li>
     <li><b>↺ Recomeçar:</b> toque duas vezes e a gravação atual é apagada, sem salvar. O texto volta ao começo e é só tocar em Gravar de novo.</li>
+    <li><b>⟳ Girar:</b> para gravar na horizontal, vire o celular e toque em Girar até o texto ficar em pé para você. Cada toque gira o texto um quarto de volta. O vídeo sai deitado certinho.</li>
     <li>O botão vermelho grava e solta o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ termina e salva.</li>
   </ol>
   <p class="erro" id="err"></p>
@@ -116,6 +118,17 @@ const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c
 const tela = $('tela'), rolo = $('rolo'), faixa = $('faixa'), vid = $('vid');
 let y = 0, rodando = false, last = 0, stream = null, rec = null, partes = [], blob = null, nome = '', t0 = 0, tAcum = 0, wl = null;
 const ps = () => st.texto || ['Toque em "Roteiro" e cole o seu texto aqui.'];
+if (![0, 90, -90].includes(st.giro)) st.giro = 0;
+// the text box lives in a rotated frame: W x H are the frame's own width and height
+const quadro = () => st.giro ? {W: innerHeight, H: innerWidth} : {W: innerWidth, H: innerHeight};
+// a finger movement on screen, expressed in the rotated frame
+const noQuadro = (dx, dy) => st.giro === 90 ? [dy, -dx] : st.giro === -90 ? [-dy, dx] : [dx, dy];
+function poeGiro() {
+  const g = $('giro'), a = st.giro, q = quadro();
+  g.style.width = q.W + 'px'; g.style.height = q.H + 'px';
+  g.style.transform = a === 90 ? `translate(${innerWidth}px,0) rotate(90deg)` : a === -90 ? `translate(0,${innerHeight}px) rotate(-90deg)` : 'none';
+  $('btgiro').classList.toggle('on', !!a);
+}
 const linhaY = () => Math.round(tela.clientHeight * 0.05);
 
 // ---------- teleprompter ----------
@@ -141,8 +154,8 @@ function irPara(k) { const p = rolo.querySelector(`p[data-k="${k}"]`); if (p) { 
 function reflow(f) { const k = atual(), ini = y < 2; f(); monta(); if (!ini) irPara(k); }
 
 let toque = null;
-tela.addEventListener('pointerdown', e => { toque = {y0: e.clientY, yy: y, mov: false}; tela.setPointerCapture(e.pointerId); });
-tela.addEventListener('pointermove', e => { if (!toque) return; const d = e.clientY - toque.y0; if (Math.abs(d) > 8) toque.mov = true; if (toque.mov) { y = toque.yy - d; aplica(); } });
+tela.addEventListener('pointerdown', e => { toque = {x0: e.clientX, y0: e.clientY, yy: y, mov: false}; tela.setPointerCapture(e.pointerId); });
+tela.addEventListener('pointermove', e => { if (!toque) return; const d = noQuadro(e.clientX - toque.x0, e.clientY - toque.y0)[1]; if (Math.abs(d) > 8) toque.mov = true; if (toque.mov) { y = toque.yy - d; aplica(); } });
 tela.addEventListener('pointerup', () => { if (toque && !toque.mov) texto(!rodando); toque = null; });
 
 // ---------- camera ----------
@@ -220,7 +233,7 @@ function recomeca() {
 }
 function fim() { if (!rec) return; if (rec.state === 'recording') tAcum += performance.now() - t0; texto(false); rec.stop(); if (corte) { clearInterval(corte); corte = null; } }
 // ---------- MediaRecorder MP4s come out with duration 0 in the header: write the real one ----------
-async function ajustaDuracao(b, ms) {
+async function ajustaDuracao(b, ms, giro) {
   try {
     const head = new Uint8Array(await b.slice(0, Math.min(b.size, 1 << 20)).arrayBuffer());
     const dv = new DataView(head.buffer);
@@ -236,7 +249,12 @@ async function ajustaDuracao(b, ms) {
     const dur = Math.round(ms / 1000 * ts);
     const p64 = (at, x) => { dv.setUint32(at, Math.floor(x / 4294967296)); dv.setUint32(at + 4, x >>> 0); };
     if (v === 1) p64(mvhd + 32, dur); else dv.setUint32(mvhd + 24, dur >>> 0);
-    (mv.trak || []).forEach(t => { const k = filhos(t + 8, t + dv.getUint32(t)); if (!k || !k.tkhd) return; const h = k.tkhd[0]; if (head[h + 8] === 1) p64(h + 36, dur); else dv.setUint32(h + 28, dur >>> 0); });
+    (mv.trak || []).forEach(t => { const k = filhos(t + 8, t + dv.getUint32(t)); if (!k || !k.tkhd) return; const h = k.tkhd[0]; if (head[h + 8] === 1) p64(h + 36, dur); else dv.setUint32(h + 28, dur >>> 0);
+      const mx = h + (head[h + 8] === 1 ? 60 : 48), tw = dv.getUint32(mx + 36) / 65536, th = dv.getUint32(mx + 40) / 65536;
+      if (giro && tw && th && tw < th) { // video track recorded upright while the phone lay on its side
+        const M = giro === 90 ? [0, 65536, 0, -65536, 0, 0, th * 65536, 0, 1 << 30] : [0, -65536, 0, 65536, 0, 0, 0, tw * 65536, 1 << 30];
+        M.forEach((x, i) => dv.setInt32(mx + i * 4, x | 0));
+      } });
     if (!mv.mvex) return new Blob([head.subarray(0, moov + msz), b.slice(moov + msz)], {type: b.type});
     const mvex = mv.mvex[0], ex = filhos(mvex + 8, mvex + dv.getUint32(mvex));
     if (ex && ex.mehd) { const m = ex.mehd[0]; if (head[m + 8] === 1) p64(m + 12, dur); else dv.setUint32(m + 12, dur >>> 0); return new Blob([head.subarray(0, moov + msz), b.slice(moov + msz)], {type: b.type}); }
@@ -249,7 +267,7 @@ async function ajustaDuracao(b, ms) {
 async function pronto() {
   const mt = rec.mimeType || 'video/webm', ext = mt.includes('mp4') ? 'mp4' : 'webm';
   blob = new Blob(partes, {type: mt.split(';')[0]});
-  if (ext === 'mp4') blob = await ajustaDuracao(blob, tAcum);
+  if (ext === 'mp4') blob = await ajustaDuracao(blob, tAcum, st.giro);
   const d = new Date(), h = `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`;
   nome = `gravacao-celular-${d.getDate()}-${d.getMonth() + 1}-${h}.${ext}`;
   const s = tamanho;
@@ -291,6 +309,7 @@ $('btcolar').onclick = () => { texto(false); $('area').value = (st.texto || []).
 $('cola').onclick = async () => { try { $('area').value = await navigator.clipboard.readText(); } catch (e) {} };
 $('cancela').onclick = () => $('colar').style.display = 'none';
 $('usa').onclick = () => { const t = $('area').value.split(/\n\s*\n/).map(s => s.trim().replace(/\s*\n\s*/g, ' ')).filter(Boolean); st.texto = t.length ? t : null; y = 0; $('colar').style.display = 'none'; monta(); };
+$('btgiro').onclick = () => { reflow(() => { st.giro = st.giro === 0 ? 90 : st.giro === 90 ? -90 : 0; }); save(); };
 $('btajuda').onclick = () => $('inicio').style.display = 'grid';
 $('baixar').onclick = baixa; $('compart').onclick = compartilha;
 // ---------- save straight to the viewer's own Google Drive (only files this app creates: drive.file) ----------
@@ -487,11 +506,11 @@ document.addEventListener('keydown', e => {
 });
 // ---------- movable, resizable text box ----------
 const BOX0 = {x:0.03, y:0.01, w:0.94, h:0.38}, FOCO0 = {x:0.14, y:0, w:0.72, h:0.14};
-const chave = () => st.foco ? 'boxFoco' : 'box', box0 = () => st.foco ? FOCO0 : BOX0;
+const chave = () => st.giro ? 'boxGiro' : st.foco ? 'boxFoco' : 'box', box0 = () => st.foco ? FOCO0 : BOX0;
 function poeCaixa() {
   document.body.classList.toggle('focado', !!st.foco); $('foco').classList.toggle('on', !!st.foco);
   const b = st[chave()] || Object.assign({}, box0()); st[chave()] = b;
-  const W = innerWidth, H = innerHeight, c = $('caixa');
+  poeGiro(); const {W, H} = quadro(), c = $('caixa');
   b.w = Math.min(1, Math.max(0.3, b.w)); b.h = Math.min(0.9, Math.max(0.08, b.h));
   b.x = Math.min(1 - b.w, Math.max(0, b.x)); b.y = Math.min(1 - b.h, Math.max(0, b.y));
   c.style.left = b.x * W + 'px'; c.style.top = b.y * H + 'px'; c.style.width = b.w * W + 'px'; c.style.height = b.h * H + 'px';
@@ -499,7 +518,7 @@ function poeCaixa() {
 function arrasta(el, f) {
   let o = null;
   el.addEventListener('pointerdown', e => { e.stopPropagation(); o = {x: e.clientX, y: e.clientY, b: Object.assign({}, st[chave()] || box0())}; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', e => { if (!o) return; st[chave()] = f(o.b, (e.clientX - o.x) / innerWidth, (e.clientY - o.y) / innerHeight); poeCaixa(); });
+  el.addEventListener('pointermove', e => { if (!o) return; const q = quadro(), [fx, fy] = noQuadro(e.clientX - o.x, e.clientY - o.y); st[chave()] = f(o.b, fx / q.W, fy / q.H); poeCaixa(); });
   const solta = () => { if (!o) return; o = null; reflow(() => {}); };
   el.addEventListener('pointerup', solta); el.addEventListener('pointercancel', solta);
 }
