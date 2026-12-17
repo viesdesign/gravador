@@ -533,7 +533,7 @@ function ligaVoz() {
       if (ja || ws.length !== 1 || !CMD[txt]) return; // only a word said on its own
       const c = CMD[txt];
       if (ws[0].conf < ({pausa: 0.8, stop: 0.75, play: 0.8}[c] || 0.6)) return;
-      age(c, 'final');
+      age(c, 'final'); feito = false; // a final answer closes the phrase: the next one starts clean
     });
     // feed the recogniser 16 kHz audio (a third of the work at 48 kHz), in small blocks so it answers sooner
     const src = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
