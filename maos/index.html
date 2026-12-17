@@ -82,6 +82,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li>Toque em "Ligar a câmera" e permita câmera e microfone.</li>
     <li>A câmera ocupa a tela toda, como no Reels. O texto passa por cima, logo abaixo da lente: leia na linha laranja.</li>
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
+    <li><b>🎙️ “volta”:</b> com a gravação pausada, diga “volta” e o texto sobe 3 linhas. Diga de novo e sobe mais 3. Quando achar o ponto, diga “continua”: a gravação e o texto seguem dali.</li>
     <li><b>🎙️ Voz:</b> diga <b>“pausa”</b> sozinho, com uma pausinha antes e depois, e a gravação pausa. Diga <b>“continua”</b> e ela continua. O reconhecimento roda dentro do celular, sem internet. Na primeira vez ele leva um tempinho para carregar (o aviso lá em cima mostra).</li>
     <li><b>Controle Bluetooth</b> (controle de selfie ou passador de slides): qualquer botão dele pausa e continua.</li>
     <li><b>↺ Recomeçar:</b> toque duas vezes e a gravação atual é apagada, sem salvar. O texto volta ao começo e é só tocar em Gravar de novo.</li>
@@ -504,15 +505,17 @@ function ligaVoz() {
   try {
     const ctx = pa.ctx;
     // look-alike words act as decoys so ordinary speech is not forced onto "pausa"/"continua"
-    const ISCAS = ['passa', 'causa', 'pouca', 'posso', 'pausar', 'pausado', 'pasta', 'casa', 'pois', 'paz', 'continue', 'conta', 'contínua', 'contigo', 'continuar', 'continuou', 'cotidiana', 'com', 'que', 'e', 'a', 'o', 'de', 'para', 'não', 'isso', 'então', 'aqui', 'cliente', 'projeto'];
-    vzRec = new vz.KaldiRecognizer(ctx.sampleRate, JSON.stringify(['pausa', 'continua', ...ISCAS, '[unk]']));
+    const ISCAS = ['volte', 'voltar', 'voltou', 'revolta', 'solta', 'bota', 'olha', 'passa', 'causa', 'pouca', 'posso', 'pausar', 'pausado', 'pasta', 'casa', 'pois', 'paz', 'continue', 'conta', 'contínua', 'contigo', 'continuar', 'continuou', 'cotidiana', 'com', 'que', 'e', 'a', 'o', 'de', 'para', 'não', 'isso', 'então', 'aqui', 'cliente', 'projeto'];
+    vzRec = new vz.KaldiRecognizer(ctx.sampleRate, JSON.stringify(['pausa', 'continua', 'volta', ...ISCAS, '[unk]']));
     vzRec.setWords(true);
     vzRec.on('result', m => {
       const r = m.result || {}, ws = r.result || [], txt = (r.text || '').trim();
       if (!txt) return;
       vzOuvido = txt;
       // only a word said on its own, clearly: one word in the whole phrase and high confidence
-      if (ws.length !== 1 || ws[0].conf < (txt === 'pausa' ? 0.85 : 0.6)) return;
+      if (ws.length !== 1 || ws[0].conf < (txt === 'pausa' ? 0.85 : txt === 'volta' ? 0.7 : 0.6)) return;
+      // "volta" while paused: the text goes back 3 lines each time
+      if (txt === 'volta' && !(rec && rec.state === 'recording')) { texto(false); y -= 3 * 1.32 * st.fs; aplica(); bipe(660); vozSt('🎙️ ouvi “volta” · 3 linhas para trás'); return; }
       vzOuvido = txt;
       if (txt === 'pausa' && rec && rec.state === 'recording') { alterna('voz'); vozSt('🎙️ ouvi “pausa”'); }
       else if (txt === 'continua' && rec && rec.state === 'paused') { alterna('voz'); vozSt('🎙️ ouvi “continua”'); }
