@@ -13,6 +13,7 @@ html,body{height:100%;margin:0;background:#000;color:var(--ink);font:16px/1.5 sy
 #vid.tras{transform:none}
 #dim{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));font:600 11px system-ui;color:rgba(255,255,255,.55)}
 #giro{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2;pointer-events:none;transform-origin:0 0}
+#giro #baixo,#giro .modal{pointer-events:auto}
 #caixa{position:absolute;pointer-events:auto;border-radius:16px;background:rgba(0,0,0,.55);box-shadow:0 0 0 1px rgba(255,255,255,.12)}
 #tela{position:absolute;left:0;right:0;top:0;bottom:30px;overflow:hidden;touch-action:none;border-radius:16px 16px 0 0}
 #alca{position:absolute;left:0;right:40px;bottom:0;height:30px;display:grid;place-items:center;font:700 12px system-ui;color:rgba(255,255,255,.7);touch-action:none;cursor:move}
@@ -39,12 +40,12 @@ button:focus-visible{outline:2px solid var(--acc)}
 #play{background:var(--acc);color:#111}
 .v{font:700 12px system-ui;color:var(--soft);align-self:center;min-width:28px;text-align:center}
 .modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.82);z-index:5;padding:12px}
-.modal>div{background:#1c1b19;border-radius:16px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto}
+.modal>div{background:#1c1b19;border-radius:16px;padding:18px;max-width:640px;width:100%;max-height:92%;overflow:auto}
 h2{margin:0 0 8px;font-size:20px}
 .modal p,.modal li{color:#d8d3cb;margin:0 0 6px;font-size:15px}
 .modal ol{padding-left:20px;margin:0 0 10px}
 .modal .lin{justify-content:flex-end}
-textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:var(--ink);border:1px solid #3a3733;border-radius:10px;padding:10px}
+textarea{width:100%;height:min(40vh,40vw);font:16px/1.4 system-ui;background:#111;color:var(--ink);border:1px solid #3a3733;border-radius:10px;padding:10px}
 .ok{background:var(--acc);color:#111}
 .erro{color:#ff8a7a}
 #girar{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:#111;z-index:4;font-size:18px}
@@ -64,7 +65,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
     <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
     <button id="amenos">A−</button><button id="amais">A+</button>
-    <button id="foco" hidden>Foco</button><button id="gestos" hidden>✋✋ Gestos</button><button id="btcam" aria-label="Trocar de câmera">📷 Trocar</button><button id="btzoom" aria-label="Zoom da câmera">🔍 1x</button><button id="btgiro" aria-label="Girar o texto">⟳ Girar</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
+    <button id="foco" hidden>Foco</button><button id="gestos" hidden>✋✋ Gestos</button><button id="btcam" aria-label="Trocar de câmera">📷 Trocar</button><button id="btzoom" aria-label="Zoom da câmera">🔍 1,5x</button><button id="btgiro" aria-label="Girar o texto">⟳ Girar</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
   </div>
   <span id="tempo"></span><span id="dim"></span>
   <div class="grande"><button id="reco" disabled aria-label="Recomeçar do zero">↺</button><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
@@ -88,8 +89,8 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li><b>Controle Bluetooth</b> (controle de selfie ou passador de slides): qualquer botão dele pausa e continua.</li>
     <li><b>↺ Recomeçar:</b> toque duas vezes e a gravação atual é apagada, sem salvar. O texto volta ao começo e é só tocar em Gravar de novo.</li>
     <li><b>📷 Frontal/Traseira:</b> troca de câmera (antes de gravar). A traseira filma melhor, mas a tela fica virada para o outro lado: o texto só serve para quem estiver atrás do celular. A voz ("pausa"/"continua") funciona com as duas.</li>
-    <li><b>🔍 Zoom:</b> a câmera abre sempre em 1x (nunca no grande-angular). Toque para ir a 1,5x e 2x e se ver maior na tela; toque de novo para voltar a 1x. Só muda antes de gravar ou com a gravação pausada.</li>
-    <li><b>⟳ Girar:</b> para gravar na horizontal, vire o celular e toque em Girar até o texto ficar em pé para você. Cada toque gira o texto um quarto de volta. O vídeo sai deitado certinho.</li>
+    <li><b>🔍 Zoom:</b> a câmera abre em 1,5x (nunca no grande-angular). Toque para ir a 2x, depois 1x, e de volta a 1,5x. Só muda antes de gravar ou com a gravação pausada.</li>
+    <li><b>⟳ Girar:</b> para gravar na horizontal, vire o celular e toque em Girar até o texto e os botões ficarem em pé para você. Cada toque gira tudo um quarto de volta. O vídeo sai deitado certinho.</li>
     <li>O botão vermelho grava e solta o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ termina e salva.</li>
   </ol>
   <p class="erro" id="err"></p>
@@ -126,6 +127,8 @@ const ps = () => st.texto || ['Toque em "Roteiro" e cole o seu texto aqui.'];
 if (![0, 90, -90].includes(st.giro)) st.giro = 0;
 if (st.cam !== 'environment') st.cam = 'user';
 // the text box lives in a rotated frame: W x H are the frame's own width and height
+// the buttons and windows turn with the text: they live inside the rotated frame too
+['baixo', 'inicio', 'colar', 'salvo'].forEach(id => $('giro').appendChild($(id)));
 const quadro = () => st.giro ? {W: innerHeight, H: innerWidth} : {W: innerWidth, H: innerHeight};
 // a finger movement on screen, expressed in the rotated frame
 const noQuadro = (dx, dy) => st.giro === 90 ? [dy, -dx] : st.giro === -90 ? [-dy, dx] : [dx, dy];
@@ -174,7 +177,7 @@ async function liga() {
     });
     await lentePrincipal();
     vid.srcObject = stream; await vid.play().catch(() => {});
-    await poeZoom(1); ajusta(); vid.onresize = ajusta;
+    await poeZoom(zoomAt); ajusta(); vid.onresize = ajusta;
     $('inicio').style.display = 'none'; ui();
   } catch (e) {
     $('err').textContent = 'Não consegui ligar a câmera (' + (e.name || e) + '). Confira se o Chrome tem permissão de câmera e microfone (cadeado ao lado do endereço) e tente de novo.';
@@ -336,7 +339,7 @@ async function trocaCam() {
   else { st.cam = novo; save(); $('tempo').textContent = ''; }
   if (ns && stream) { ns.getVideoTracks().forEach(t => stream.addTrack(t)); vid.srcObject = null; vid.srcObject = stream; await vid.play().catch(() => {}); }
   if (st.cam === 'environment') await lentePrincipal();
-  await poeZoom(1); poeCam(); ajusta(); ui();
+  await poeZoom(zoomAt); poeCam(); ajusta(); ui();
 }
 // back camera: some phones open the wide-angle lens when asked for 4K. Use the main lens ("camera2 0") instead.
 async function lentePrincipal() {
@@ -353,7 +356,7 @@ async function lentePrincipal() {
   } catch (e) {}
 }
 // zoom: 1x by default (never the 0.6x wide angle); the 🔍 button cycles 1x → 1.5x → 2x
-let zoomAt = 1;
+let zoomAt = 1.5;
 async function poeZoom(z) {
   zoomAt = z; const t = stream && stream.getVideoTracks()[0];
   try { const c = t.getCapabilities ? t.getCapabilities() : {}; if (c.zoom) { const v = Math.min(c.zoom.max, Math.max(c.zoom.min, z)); await t.applyConstraints({advanced: [{zoom: v}]}); } } catch (e) {}
