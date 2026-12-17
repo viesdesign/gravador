@@ -168,7 +168,7 @@ async function liga() {
   $('err').textContent = '';
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: {facingMode: st.cam, width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}},
+      video: {facingMode: st.cam, width: {ideal: 3840}, height: {ideal: 2160}, frameRate: {ideal: 30}},
       audio: {echoCancellation: false, noiseSuppression: true, autoGainControl: true}
     });
     vid.srcObject = stream; await vid.play().catch(() => {});
@@ -206,7 +206,7 @@ function gravar() {
   if (!stream || rec) return;
   partes = []; blob = null; avisoT = '';
   const fonte = fonteVertical();
-  try { rec = new MediaRecorder(fonte, {mimeType: tipo(), videoBitsPerSecond: 10000000, audioBitsPerSecond: 160000}); }
+  try { rec = new MediaRecorder(fonte, {mimeType: tipo(), videoBitsPerSecond: 30000000, audioBitsPerSecond: 160000}); }
   catch (e) { rec = new MediaRecorder(fonte); }
   rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
   rec.onstop = pronto;
@@ -317,7 +317,7 @@ $('usa').onclick = () => { const t = $('area').value.split(/\n\s*\n/).map(s => s
 // switch front/back camera: only the picture changes, the microphone (and voice control) stays the same
 async function trocaCam() {
   if (rec) return;
-  const novo = st.cam === 'user' ? 'environment' : 'user', V = {width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}};
+  const novo = st.cam === 'user' ? 'environment' : 'user', V = {width: {ideal: 3840}, height: {ideal: 2160}, frameRate: {ideal: 30}};
   $('tempo').textContent = 'trocando de câmera…';
   // many phones cannot open two cameras at once: release the current one first
   if (stream) stream.getVideoTracks().forEach(t => { t.stop(); stream.removeTrack(t); });
