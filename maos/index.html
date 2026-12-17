@@ -64,7 +64,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <button id="play">▶ Texto</button><button id="volta" aria-label="Voltar um parágrafo">⟲</button>
     <button id="lento">−</button><span class="v" id="vel"></span><button id="rapido">+</button>
     <button id="amenos">A−</button><button id="amais">A+</button>
-    <button id="foco" hidden>Foco</button><button id="gestos" hidden>✋✋ Gestos</button><button id="btcam" aria-label="Trocar de câmera">📷 Trocar</button><button id="btgiro" aria-label="Girar o texto">⟳ Girar</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
+    <button id="foco" hidden>Foco</button><button id="gestos" hidden>✋✋ Gestos</button><button id="btcam" aria-label="Trocar de câmera">📷 Trocar</button><button id="btzoom" aria-label="Zoom da câmera">🔍 1x</button><button id="btgiro" aria-label="Girar o texto">⟳ Girar</button><button id="btcolar">Roteiro</button><button id="btajuda">?</button>
   </div>
   <span id="tempo"></span><span id="dim"></span>
   <div class="grande"><button id="reco" disabled aria-label="Recomeçar do zero">↺</button><button id="pausa" disabled aria-label="Pausar a gravação">❚❚</button><button id="rec" disabled aria-label="Gravar">Gravar</button><button id="fim" disabled aria-label="Terminar e salvar">■</button></div>
@@ -88,6 +88,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li><b>Controle Bluetooth</b> (controle de selfie ou passador de slides): qualquer botão dele pausa e continua.</li>
     <li><b>↺ Recomeçar:</b> toque duas vezes e a gravação atual é apagada, sem salvar. O texto volta ao começo e é só tocar em Gravar de novo.</li>
     <li><b>📷 Frontal/Traseira:</b> troca de câmera (antes de gravar). A traseira filma melhor, mas a tela fica virada para o outro lado: o texto só serve para quem estiver atrás do celular. A voz ("pausa"/"continua") funciona com as duas.</li>
+    <li><b>🔍 Zoom:</b> a câmera abre sempre em 1x (nunca no grande-angular). Toque para ir a 1,5x e 2x e se ver maior na tela; toque de novo para voltar a 1x. Só muda antes de gravar ou com a gravação pausada.</li>
     <li><b>⟳ Girar:</b> para gravar na horizontal, vire o celular e toque em Girar até o texto ficar em pé para você. Cada toque gira o texto um quarto de volta. O vídeo sai deitado certinho.</li>
     <li>O botão vermelho grava e solta o texto. Tocar no texto pausa <b>só o texto</b>. ❚❚ pausa a gravação. ■ termina e salva.</li>
   </ol>
@@ -171,8 +172,9 @@ async function liga() {
       video: {facingMode: st.cam, width: {ideal: 3840}, height: {ideal: 2160}, frameRate: {ideal: 30}},
       audio: {echoCancellation: false, noiseSuppression: true, autoGainControl: true}
     });
+    await lentePrincipal();
     vid.srcObject = stream; await vid.play().catch(() => {});
-    ajusta(); vid.onresize = ajusta;
+    await poeZoom(1); ajusta(); vid.onresize = ajusta;
     $('inicio').style.display = 'none'; ui();
   } catch (e) {
     $('err').textContent = 'Não consegui ligar a câmera (' + (e.name || e) + '). Confira se o Chrome tem permissão de câmera e microfone (cadeado ao lado do endereço) e tente de novo.';
@@ -333,8 +335,31 @@ async function trocaCam() {
   if (!ns) { ns = await tenta({facingMode: st.cam}); $('tempo').textContent = 'Não consegui ligar a outra câmera neste celular.'; }
   else { st.cam = novo; save(); $('tempo').textContent = ''; }
   if (ns && stream) { ns.getVideoTracks().forEach(t => stream.addTrack(t)); vid.srcObject = null; vid.srcObject = stream; await vid.play().catch(() => {}); }
-  poeCam(); ajusta(); ui();
+  if (st.cam === 'environment') await lentePrincipal();
+  await poeZoom(1); poeCam(); ajusta(); ui();
 }
+// back camera: some phones open the wide-angle lens when asked for 4K. Use the main lens ("camera2 0") instead.
+async function lentePrincipal() {
+  try {
+    if (st.cam !== 'environment' || !stream) return;
+    const atual = stream.getVideoTracks()[0], lab = (atual && atual.label) || '';
+    if (/camera2 0\b/.test(lab)) return;
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const prin = cams.find(c => /camera2 0\b/.test(c.label) && /back|rear|tras/i.test(c.label));
+    if (!prin || (atual && atual.getSettings().deviceId === prin.deviceId)) return;
+    atual.stop(); stream.removeTrack(atual);
+    const ns = await navigator.mediaDevices.getUserMedia({video: {deviceId: {exact: prin.deviceId}, width: {ideal: 3840}, height: {ideal: 2160}, frameRate: {ideal: 30}}});
+    ns.getVideoTracks().forEach(t => stream.addTrack(t));
+  } catch (e) {}
+}
+// zoom: 1x by default (never the 0.6x wide angle); the 🔍 button cycles 1x → 1.5x → 2x
+let zoomAt = 1;
+async function poeZoom(z) {
+  zoomAt = z; const t = stream && stream.getVideoTracks()[0];
+  try { const c = t.getCapabilities ? t.getCapabilities() : {}; if (c.zoom) { const v = Math.min(c.zoom.max, Math.max(c.zoom.min, z)); await t.applyConstraints({advanced: [{zoom: v}]}); } } catch (e) {}
+  $('btzoom').textContent = '🔍 ' + String(z).replace('.', ',') + 'x';
+}
+$('btzoom').onclick = () => { if (!rec || rec.state !== 'recording') poeZoom(zoomAt === 1 ? 1.5 : zoomAt === 1.5 ? 2 : 1); };
 function poeCam() { vid.classList.toggle('tras', st.cam === 'environment'); $('btcam').textContent = st.cam === 'environment' ? '📷 Traseira' : '📷 Frontal'; }
 $('btcam').onclick = trocaCam; poeCam();
 $('btgiro').onclick = () => { reflow(() => { st.giro = st.giro === 0 ? 90 : st.giro === 90 ? -90 : 0; }); save(); };
