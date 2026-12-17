@@ -82,6 +82,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li>Toque em "Ligar a câmera" e permita câmera e microfone.</li>
     <li>A câmera ocupa a tela toda, como no Reels. O texto passa por cima, logo abaixo da lente: leia na linha laranja.</li>
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
+    <li><b>🎙️ “play” e “stop”:</b> com a câmera ligada, diga “play” e a gravação começa. Diga “stop” e ela termina e salva (como o ■).</li>
     <li><b>🎙️ “volta”:</b> com a gravação pausada, diga “volta” e o texto sobe 3 linhas. Diga de novo e sobe mais 3. Quando achar o ponto, diga “continua”: a gravação e o texto seguem dali.</li>
     <li><b>🎙️ Voz:</b> diga <b>“pausa”</b> sozinho, com uma pausinha antes e depois, e a gravação pausa. Diga <b>“continua”</b> e ela continua. O reconhecimento roda dentro do celular, sem internet. Na primeira vez ele leva um tempinho para carregar (o aviso lá em cima mostra).</li>
     <li><b>Controle Bluetooth</b> (controle de selfie ou passador de slides): qualquer botão dele pausa e continua.</li>
@@ -503,26 +504,48 @@ async function carregaVoz() {
 function ligaVoz() {
   if (!vz || vzRec || !pa) return;
   try {
-    const ctx = pa.ctx;
-    // look-alike words act as decoys so ordinary speech is not forced onto "pausa"/"continua"
-    const ISCAS = ['volte', 'voltar', 'voltou', 'revolta', 'solta', 'bota', 'olha', 'passa', 'causa', 'pouca', 'posso', 'pausar', 'pausado', 'pasta', 'casa', 'pois', 'paz', 'continue', 'conta', 'contínua', 'contigo', 'continuar', 'continuou', 'cotidiana', 'com', 'que', 'e', 'a', 'o', 'de', 'para', 'não', 'isso', 'então', 'aqui', 'cliente', 'projeto'];
-    vzRec = new vz.KaldiRecognizer(ctx.sampleRate, JSON.stringify(['pausa', 'continua', 'volta', ...ISCAS, '[unk]']));
+    const ctx = pa.ctx, SR = 16000;
+    // spoken commands (several ways of saying each) and look-alike decoys so ordinary speech is not forced onto them
+    const CMD = {pausa: 'pausa', pausar: 'pausa', pause: 'pausa', volta: 'volta', volte: 'volta', voltar: 'volta', continua: 'continua', continue: 'continua', play: 'play', grava: 'play', gravar: 'play', stop: 'stop', encerra: 'stop', termina: 'stop'};
+    const ISCAS = ['voltou', 'revolta', 'solta', 'bota', 'olha', 'passa', 'causa', 'pouca', 'posso', 'pausado', 'pasta', 'casa', 'pois', 'paz', 'conta', 'contínua', 'contigo', 'continuar', 'continuou', 'cotidiana', 'gravação', 'grande', 'estou', 'está', 'top', 'plano', 'prato', 'termo', 'com', 'que', 'e', 'a', 'o', 'de', 'para', 'não', 'isso', 'então', 'aqui', 'cliente', 'projeto'];
+    vzRec = new vz.KaldiRecognizer(SR, JSON.stringify([...Object.keys(CMD), ...ISCAS, '[unk]']));
     vzRec.setWords(true);
+    let feito = false, ultParcial = '';
+    const age = (c, fonte) => {
+      const grav = rec && rec.state === 'recording', pausado = rec && rec.state === 'paused';
+      if (c === 'pausa' && grav) { feito = true; alterna('voz'); vozSt('🎙️ ouvi “pausa”'); }
+      else if (c === 'continua' && pausado) { feito = true; alterna('voz'); vozSt('🎙️ ouvi “continua”'); }
+      else if (c === 'volta' && !grav) { feito = true; texto(false); y -= 3 * 1.32 * st.fs; aplica(); bipe(660); vozSt('🎙️ ouvi “volta” · 3 linhas para trás'); }
+      else if (c === 'play' && stream && !rec && fonte === 'final') { feito = true; vozSt('🎙️ ouvi “play” · gravando'); gravar(); }
+      else if (c === 'stop' && rec && fonte === 'final') { feito = true; vozSt('🎙️ ouvi “stop” · salvando'); bipe(330); fim(); }
+    };
+    // fast path: act on the running guess as soon as it shows the same lone command twice (pausa, volta, continua)
+    vzRec.on('partialresult', m => {
+      const t = ((m.result && m.result.partial) || '').trim();
+      if (!feito && t && t === ultParcial && !t.includes(' ') && CMD[t] && ['pausa', 'volta', 'continua'].includes(CMD[t])) age(CMD[t], 'parcial');
+      ultParcial = t;
+    });
     vzRec.on('result', m => {
-      const r = m.result || {}, ws = r.result || [], txt = (r.text || '').trim();
+      const r = m.result || {}, ws = r.result || [], txt = (r.text || '').trim(), ja = feito;
+      feito = false; ultParcial = '';
       if (!txt) return;
       vzOuvido = txt;
-      // only a word said on its own, clearly: one word in the whole phrase and high confidence
-      if (ws.length !== 1 || ws[0].conf < (txt === 'pausa' ? 0.85 : txt === 'volta' ? 0.7 : 0.6)) return;
-      // "volta" while paused: the text goes back 3 lines each time
-      if (txt === 'volta' && !(rec && rec.state === 'recording')) { texto(false); y -= 3 * 1.32 * st.fs; aplica(); bipe(660); vozSt('🎙️ ouvi “volta” · 3 linhas para trás'); return; }
-      vzOuvido = txt;
-      if (txt === 'pausa' && rec && rec.state === 'recording') { alterna('voz'); vozSt('🎙️ ouvi “pausa”'); }
-      else if (txt === 'continua' && rec && rec.state === 'paused') { alterna('voz'); vozSt('🎙️ ouvi “continua”'); }
+      if (ja || ws.length !== 1 || !CMD[txt]) return; // only a word said on its own
+      const c = CMD[txt];
+      if (ws[0].conf < ({pausa: 0.8, stop: 0.85, play: 0.8}[c] || 0.6)) return;
+      age(c, 'final');
     });
+    // feed the recogniser 16 kHz audio (a third of the work at 48 kHz), in small blocks so it answers sooner
     const src = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
-    const sp = ctx.createScriptProcessor(4096, 1, 1), mudo = ctx.createGain(); mudo.gain.value = 0;
-    sp.onaudioprocess = e => { try { vzRec.acceptWaveform(e.inputBuffer); } catch (_) {} };
+    const sp = ctx.createScriptProcessor(2048, 1, 1), mudo = ctx.createGain(); mudo.gain.value = 0;
+    const k = ctx.sampleRate / SR;
+    sp.onaudioprocess = e => {
+      try {
+        const x = e.inputBuffer.getChannelData(0), n = Math.floor(x.length / k), out = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const a = Math.floor(i * k), b = Math.min(x.length, Math.floor((i + 1) * k)); let s = 0; for (let j = a; j < b; j++) s += x[j]; out[i] = s / Math.max(1, b - a); }
+        vzRec.acceptWaveformFloat(out, SR);
+      } catch (_) {}
+    };
     src.connect(sp); sp.connect(mudo); mudo.connect(ctx.destination);
   } catch (e) { vozSt('🎙️ voz com erro (' + (e.message || e) + ')'); }
 }
