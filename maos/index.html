@@ -177,7 +177,7 @@ async function liga() {
     });
     await lentePrincipal();
     vid.srcObject = stream; await vid.play().catch(() => {});
-    await poeZoom(zoomAt); ajusta(); vid.onresize = ajusta;
+    await poeZoom(zoomAt); firmaZoom(); ajusta(); vid.onresize = ajusta;
     $('inicio').style.display = 'none'; ui();
   } catch (e) {
     $('err').textContent = 'Não consegui ligar a câmera (' + (e.name || e) + '). Confira se o Chrome tem permissão de câmera e microfone (cadeado ao lado do endereço) e tente de novo.';
@@ -339,7 +339,7 @@ async function trocaCam() {
   else { st.cam = novo; save(); $('tempo').textContent = ''; }
   if (ns && stream) { ns.getVideoTracks().forEach(t => stream.addTrack(t)); vid.srcObject = null; vid.srcObject = stream; await vid.play().catch(() => {}); }
   if (st.cam === 'environment') await lentePrincipal();
-  await poeZoom(zoomAt); poeCam(); ajusta(); ui();
+  await poeZoom(zoomAt); firmaZoom(); poeCam(); ajusta(); ui();
 }
 // back camera: some phones open the wide-angle lens when asked for 4K. Use the main lens ("camera2 0") instead.
 async function lentePrincipal() {
@@ -361,6 +361,21 @@ async function poeZoom(z) {
   zoomAt = z; const t = stream && stream.getVideoTracks()[0];
   try { const c = t.getCapabilities ? t.getCapabilities() : {}; if (c.zoom) { const v = Math.min(c.zoom.max, Math.max(c.zoom.min, z)); await t.applyConstraints({advanced: [{zoom: v}]}); } } catch (e) {}
   $('btzoom').textContent = '🔍 ' + String(z).replace('.', ',') + 'x';
+}
+// right after the camera opens some phones ignore the zoom (the picture stays on the 0.6x wide angle while the button says 1,5x):
+// apply it again a few times, nudging to another value first, the same as tapping 🔍 by hand
+async function firmaZoom() {
+  for (const ms of [600, 1500, 3000]) {
+    await new Promise(r => setTimeout(r, ms));
+    const t = stream && stream.getVideoTracks()[0]; if (!t || (rec && rec.state === 'recording')) return;
+    try {
+      const c = t.getCapabilities ? t.getCapabilities() : {}; if (!c.zoom) return;
+      const alvo = Math.min(c.zoom.max, Math.max(c.zoom.min, zoomAt)), outro = alvo + 0.5 <= c.zoom.max ? alvo + 0.5 : alvo - 0.5;
+      await t.applyConstraints({advanced: [{zoom: outro}]});
+      await new Promise(r => setTimeout(r, 150));
+      await t.applyConstraints({advanced: [{zoom: alvo}]});
+    } catch (e) {}
+  }
 }
 $('btzoom').onclick = () => { if (!rec || rec.state !== 'recording') poeZoom(zoomAt === 1 ? 1.5 : zoomAt === 1.5 ? 2 : 1); };
 function poeCam() { vid.classList.toggle('tras', st.cam === 'environment'); $('btcam').textContent = st.cam === 'environment' ? '📷 Traseira' : '📷 Frontal'; }
