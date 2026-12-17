@@ -128,7 +128,7 @@ if (![0, 90, -90].includes(st.giro)) st.giro = 0;
 if (st.cam !== 'environment') st.cam = 'user';
 // the text box lives in a rotated frame: W x H are the frame's own width and height
 // the buttons and windows turn with the text: they live inside the rotated frame too
-['baixo', 'inicio', 'colar', 'salvo'].forEach(id => $('giro').appendChild($(id)));
+['baixo', 'vozst', 'gesto', 'parado', 'inicio', 'colar', 'salvo'].forEach(id => $('giro').appendChild($(id)));
 const quadro = () => st.giro ? {W: innerHeight, H: innerWidth} : {W: innerWidth, H: innerHeight};
 // a finger movement on screen, expressed in the rotated frame
 const noQuadro = (dx, dy) => st.giro === 90 ? [dy, -dx] : st.giro === -90 ? [-dy, dx] : [dx, dy];
