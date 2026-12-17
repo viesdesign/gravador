@@ -82,7 +82,7 @@ textarea{width:100%;height:40vh;font:16px/1.4 system-ui;background:#111;color:va
     <li>Toque em "Ligar a câmera" e permita câmera e microfone.</li>
     <li>A câmera ocupa a tela toda, como no Reels. O texto passa por cima, logo abaixo da lente: leia na linha laranja.</li>
     <li>Para mudar a caixa de texto de lugar, arraste pela barrinha de baixo dela. Para mudar o tamanho, puxe o ◢ do canto.</li>
-    <li><b>🎙️ “grava” (ou “ação”) e “stop”:</b> com a câmera ligada, diga “grava” ou “ação” e a gravação começa. Diga “stop” e ela termina e salva (como o ■).</li>
+    <li><b>🎙️ “grava” e “encerra”:</b> com a câmera ligada, diga “grava” e a gravação começa. Diga “encerra” e ela termina e salva (como o ■).</li>
     <li><b>🎙️ “volta”:</b> com a gravação pausada, diga “volta” e o texto sobe 3 linhas. Diga de novo e sobe mais 3. Quando achar o ponto, diga “continua”: a gravação e o texto seguem dali.</li>
     <li><b>🎙️ Voz:</b> diga <b>“pausa”</b> sozinho, com uma pausinha antes e depois, e a gravação pausa. Diga <b>“continua”</b> e ela continua. O reconhecimento roda dentro do celular, sem internet. Na primeira vez ele leva um tempinho para carregar (o aviso lá em cima mostra).</li>
     <li><b>Controle Bluetooth</b> (controle de selfie ou passador de slides): qualquer botão dele pausa e continua.</li>
@@ -497,7 +497,7 @@ async function carregaVoz() {
     await new Promise((ok, erro) => { const s = document.createElement('script'); s.src = '../voz/vosk.js'; s.onload = ok; s.onerror = () => erro(new Error('vosk.js')); document.head.appendChild(s); });
     vozSt('🎙️ voz: carregando o português…');
     vz = await Vosk.createModel(new URL('../voz/modelo-pt.tar.gz', location.href).href);
-    vozSt('🎙️ voz pronta · “grava” “pausa” “volta” “continua” “stop”');
+    vozSt('🎙️ voz pronta · “grava” “pausa” “volta” “continua” “encerra”');
     ligaVoz();
   } catch (e) { vozSt('🎙️ voz não carregou (' + (e.message || e) + ')'); }
 }
@@ -506,8 +506,8 @@ function ligaVoz() {
   try {
     const ctx = pa.ctx, SR = 16000;
     // spoken commands (several ways of saying each) and look-alike decoys so ordinary speech is not forced onto them
-    const CMD = {pausa: 'pausa', pausar: 'pausa', pause: 'pausa', volta: 'volta', volte: 'volta', voltar: 'volta', continua: 'continua', continue: 'continua', grava: 'play', gravar: 'play', 'ação': 'play', stop: 'stop', encerra: 'stop', termina: 'stop'};
-    const ISCAS = ['voltou', 'revolta', 'solta', 'bota', 'olha', 'passa', 'causa', 'pouca', 'posso', 'pausado', 'pasta', 'casa', 'pois', 'paz', 'conta', 'contínua', 'contigo', 'continuar', 'continuou', 'cotidiana', 'gravação', 'grande', 'está', 'plano', 'prato', 'termo', 'com', 'que', 'e', 'a', 'o', 'de', 'para', 'não', 'isso', 'então', 'aqui', 'cliente', 'projeto'];
+    const CMD = {pausa: 'pausa', volta: 'volta', continua: 'continua', grava: 'play', encerra: 'stop'};
+    const ISCAS = ['voltou', 'revolta', 'solta', 'bota', 'olha', 'passa', 'causa', 'pouca', 'posso', 'pausado', 'pasta', 'casa', 'pois', 'paz', 'conta', 'contínua', 'contigo', 'continuar', 'continuou', 'cotidiana', 'gravação', 'grande', 'está', 'plano', 'prato', 'termo', 'com', 'que', 'e', 'a', 'o', 'de', 'para', 'não', 'isso', 'então', 'aqui', 'cliente', 'projeto', 'pausar', 'pause', 'pensa', 'precisa', 'pega', 'coisa', 'caos', 'cada', 'prancha', 'pronta', 'pontua', 'pela', 'pequena', 'poderia', 'tarefa', 'termina', 'terminar', 'tema', 'toma', 'toda', 'tecla', 'cerca', 'certa', 'serra', 'terra', 'encerrar', 'gravar', 'cava', 'volte', 'voltar', 'continue'];
     vzRec = new vz.KaldiRecognizer(SR, JSON.stringify([...Object.keys(CMD), ...ISCAS, '[unk]']));
     vzRec.setWords(true);
     let feito = false, ultParcial = '';
@@ -516,8 +516,8 @@ function ligaVoz() {
       if (c === 'pausa' && grav) { feito = true; alterna('voz'); vozSt('🎙️ ouvi “pausa”'); }
       else if (c === 'continua' && pausado) { feito = true; alterna('voz'); vozSt('🎙️ ouvi “continua”'); }
       else if (c === 'volta' && !grav) { feito = true; texto(false); y -= 3 * 1.32 * st.fs; aplica(); bipe(660); vozSt('🎙️ ouvi “volta” · 3 linhas para trás'); }
-      else if (c === 'play' && stream && !rec && fonte === 'final') { feito = true; vozSt('🎙️ ouvi “play” · gravando'); gravar(); }
-      else if (c === 'stop' && rec && fonte === 'final') { feito = true; vozSt('🎙️ ouvi “stop” · salvando'); bipe(330); fim(); }
+      else if (c === 'play' && stream && !rec && fonte === 'final') { feito = true; vozSt('🎙️ ouvi “grava” · gravando'); gravar(); }
+      else if (c === 'stop' && rec && fonte === 'final') { feito = true; vozSt('🎙️ ouvi “encerra” · salvando'); bipe(330); fim(); }
     };
     // fast path: act on the running guess as soon as it shows the same lone command twice (pausa, volta, continua)
     vzRec.on('partialresult', m => {
@@ -532,7 +532,7 @@ function ligaVoz() {
       vzOuvido = txt;
       if (ja || ws.length !== 1 || !CMD[txt]) return; // only a word said on its own
       const c = CMD[txt];
-      if (ws[0].conf < ({pausa: 0.8, stop: 0.75, play: 0.8}[c] || 0.6)) return;
+      if (ws[0].conf < ({pausa: 0.85, stop: 0.85, play: 0.8}[c] || 0.6)) return;
       age(c, 'final'); feito = false; // a final answer closes the phrase: the next one starts clean
     });
     // feed the recogniser 16 kHz audio (a third of the work at 48 kHz), in small blocks so it answers sooner
